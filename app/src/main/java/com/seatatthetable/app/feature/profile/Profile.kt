@@ -1,0 +1,291 @@
+package com.seatatthetable.app.feature.profile
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.seatatthetable.app.R
+import com.seatatthetable.app.core.data.AppRepository
+import com.seatatthetable.app.core.data.Approval
+import com.seatatthetable.app.core.data.Mosque
+import com.seatatthetable.app.core.data.Role
+import com.seatatthetable.app.core.data.User
+import com.seatatthetable.app.core.ui.AppScaffold
+import com.seatatthetable.app.core.ui.ElevatedSection
+import com.seatatthetable.app.core.ui.GuestBadge
+import com.seatatthetable.app.core.ui.HostBadge
+import com.seatatthetable.app.core.ui.Messenger
+import com.seatatthetable.app.core.ui.Pill
+import com.seatatthetable.app.core.ui.SectionTitle
+import com.seatatthetable.app.core.ui.SwitchRow
+import com.seatatthetable.app.core.ui.reportTo
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class ProfileUiState(
+    val user: User? = null,
+    val mosque: Mosque? = null,
+    val pendingHosts: List<User> = emptyList(),
+    val reviewedHosts: List<User> = emptyList(),
+)
+
+/** Shared by the Profile and Approvals screens. */
+@HiltViewModel
+class ProfileViewModel @Inject constructor(
+    private val repo: AppRepository,
+    private val messenger: Messenger,
+) : ViewModel() {
+    val state: StateFlow<ProfileUiState> =
+        combine(repo.currentUser, repo.users, repo.mosques) { user, users, mosques ->
+            val hosts = users.filter { it.role == Role.HOST && it.mosqueId == user?.mosqueId && it.id != user?.id }
+            ProfileUiState(
+                user = user,
+                mosque = mosques.firstOrNull { it.id == user?.mosqueId },
+                pendingHosts = if (user?.isMosqueAdmin == true) hosts.filter { it.approval == Approval.PENDING } else emptyList(),
+                reviewedHosts = if (user?.isMosqueAdmin == true) hosts.filter { it.approval != Approval.PENDING } else emptyList(),
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())
+
+    fun setMosqueIftarOnly(v: Boolean) = viewModelScope.launch { repo.setMosqueIftarOnly(v).reportTo(messenger) }
+
+    fun setApproval(hostId: String, approval: Approval) = viewModelScope.launch {
+        repo.setApproval(hostId, approval)
+            .reportTo(messenger, if (approval == Approval.APPROVED) "Host approved." else "Host not approved.")
+    }
+
+    fun signOut() = repo.signOut()
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ProfileRoute(onApprovals: () -> Unit, onSafety: () -> Unit, vm: ProfileViewModel = hiltViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    val user = s.user ?: return
+    val c = MaterialTheme.colorScheme
+
+    AppScaffold(title = "Profile") { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            ElevatedSection {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        user.hostType?.let { HostBadge(it, size = 56.dp) } ?: GuestBadge(size = 56.dp)
+                        Column {
+                            Text(user.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(user.email, color = c.onSurfaceVariant)
+                        }
+                    }
+                    HorizontalDivider(color = c.outlineVariant)
+                    InfoRow("Role", if (user.role == Role.HOST) "Host" else "Guest")
+                    InfoRow("Area", user.area)
+                    user.hostType?.let { InfoRow("Host type", it.label) }
+                    s.mosque?.let { InfoRow("Partner mosque", it.name) }
+                    if (user.role == Role.HOST) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Status", Modifier.weight(1f), color = c.onSurfaceVariant)
+                            when (user.approval) {
+                                Approval.APPROVED -> Pill("Approved", c.secondaryContainer, c.onSecondaryContainer)
+                                Approval.PENDING -> Pill("Waiting for approval", c.tertiaryContainer, c.onTertiaryContainer)
+                                Approval.REJECTED -> Pill("Not approved")
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (user.role == Role.GUEST) {
+                ElevatedSection {
+                    Column(Modifier.padding(20.dp)) {
+                        SwitchRow(
+                            "Mosque iftars only",
+                            user.mosqueIftarOnly,
+                            vm::setMosqueIftarOnly,
+                            supporting = "Good for your first visit. You only see iftars hosted at a mosque.",
+                        )
+                    }
+                }
+            }
+
+            ElevatedSection {
+                Column {
+                    if (user.isMosqueAdmin) {
+                        MenuRow(
+                            R.drawable.ic_verified,
+                            "Host approvals",
+                            if (s.pendingHosts.isNotEmpty()) "${s.pendingHosts.size} waiting" else "Nobody waiting",
+                            onApprovals,
+                        )
+                    }
+                    MenuRow(R.drawable.ic_shield, "Safety and guidelines", "How we keep guests and hosts safe", onSafety)
+                    MenuRow(R.drawable.ic_logout, "Sign out", null, vm::signOut)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuRow(@DrawableRes icon: Int, title: String, supporting: String?, onClick: () -> Unit) {
+    ListItem(
+        supportingContent = supporting?.let { { Text(it) } },
+        leadingContent = { Icon(painterResource(icon), contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) { Text(title) }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row {
+        Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontWeight = FontWeight.Medium)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ApprovalsRoute(onBack: () -> Unit, vm: ProfileViewModel = hiltViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    val c = MaterialTheme.colorScheme
+
+    AppScaffold(title = "Host approvals", subtitle = s.mosque?.name, onBack = onBack) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Approve only people your team knows or has checked.", color = c.onSurfaceVariant)
+            SectionTitle("Waiting (${s.pendingHosts.size})")
+            if (s.pendingHosts.isEmpty()) Text("Nobody is waiting.", color = c.onSurfaceVariant)
+            s.pendingHosts.forEach { host ->
+                ElevatedSection {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            host.hostType?.let { HostBadge(it, size = 40.dp) }
+                            Column {
+                                Text(host.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("${host.hostType?.label ?: "Host"}  |  ${host.area}", color = c.onSurfaceVariant)
+                            }
+                        }
+                        Text(host.email, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { vm.setApproval(host.id, Approval.APPROVED) }, shapes = ButtonDefaults.shapes()) {
+                                Text("Approve")
+                            }
+                            OutlinedButton(onClick = { vm.setApproval(host.id, Approval.REJECTED) }, shapes = ButtonDefaults.shapes()) {
+                                Text("Reject")
+                            }
+                        }
+                    }
+                }
+            }
+            SectionTitle("Already reviewed (${s.reviewedHosts.size})")
+            s.reviewedHosts.forEach { host ->
+                Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(host.name, Modifier.weight(1f))
+                    if (host.approval == Approval.APPROVED) {
+                        Pill("Approved", c.secondaryContainer, c.onSecondaryContainer)
+                    } else {
+                        Pill("Not approved")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SafetyRoute(onBack: () -> Unit) {
+    val guests = listOf(
+        "For your first visit, choose a mosque iftar (turn on \"Mosque iftars only\").",
+        "The exact address is only shown after the host accepts you.",
+        "Tell a friend where you are going.",
+        "If anything feels wrong, leave and use \"Report a problem\".",
+    )
+    val hosts = listOf(
+        "Your partner mosque approves you before you can post seats.",
+        "Only accept guests you are happy to welcome into your home.",
+        "Write clear notes: food, kids, pets, stairs, parking.",
+        "Never ask guests for money.",
+    )
+    AppScaffold(title = "Safety", subtitle = "For guests and hosts", onBack = onBack) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            GuideSection("For guests", guests)
+            GuideSection("For hosts", hosts)
+            GuideSection("Reports", listOf("Reports go to the partner mosque team. They can remove a host or guest from the app."))
+        }
+    }
+}
+
+@Composable
+private fun GuideSection(title: String, lines: List<String>) {
+    ElevatedSection {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionTitle(title)
+            lines.forEach { line ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        null,
+                        Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.secondary,
+                    )
+                    Text(line, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+<resources>
+    <color name="brand_bg">#F4F1EC</color>
+    <color name="brand_primary">#5B4B8A</color>
+    <color name="icon_bg">#E4DAF3</color>
+
+    <style name="Theme.SeatAtTheTable" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/brand_bg</item>
+    </style>
+
+    <!-- Android 12+ splash screen API (works back to API 26 through core-splashscreen). -->
+    <style name="Theme.SeatAtTheTable.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.SeatAtTheTable</item>
+    </style>
+</resources>

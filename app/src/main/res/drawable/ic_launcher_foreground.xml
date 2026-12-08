@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crescent over a table: simple placeholder icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- crescent -->
+    <path
+        android:fillColor="@color/brand_primary"
+        android:pathData="M60,28 A16,16 0 1,0 60,60 A20,20 0 0,1 60,28 Z" />
+    <!-- table top -->
+    <path
+        android:fillColor="@color/brand_primary"
+        android:pathData="M32,64 L76,64 L76,69 L32,69 Z" />
+    <!-- legs -->
+    <path
+        android:fillColor="@color/brand_primary"
+        android:pathData="M37,69 L41,69 L41,80 L37,80 Z M67,69 L71,69 L71,80 L67,80 Z" />
+</vector>
