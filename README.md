@@ -84,6 +84,8 @@ $env:TEMP="C:\gtmp"; $env:TMP="C:\gtmp"; $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixd
 
 ## Next steps (days 2 to 5)
 
+Full status, build gotchas and the day by day task list are in [docs/PROGRESS.md](docs/PROGRESS.md).
+
 - Real backend (for example Firebase Auth and Firestore) behind `AppRepository`
 - Reminder before iftar, and a "thank your host" message after
 - Map view of open seats

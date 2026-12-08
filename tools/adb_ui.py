@@ -1,0 +1,59 @@
+"""Tiny adb driver for emulator checks and screenshots.
+
+Usage: python tools/adb_ui.py shot NAME | tap TEXT | text STRING | back | scroll | dump
+Run it from your home folder (not inside build/) so adb does not lock build folders.
+"""
+import os, re, subprocess, sys, time
+
+ADB = os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "screenshots")
+
+
+def adb(*args, binary=False):
+    r = subprocess.run([ADB, *args], capture_output=True)
+    return r.stdout if binary else r.stdout.decode("utf-8", "replace")
+
+
+def dump():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    return adb("shell", "cat", "/sdcard/ui.xml")
+
+
+def tap(text):
+    xml = dump()
+    for m in re.finditer(r'<node [^>]*?(?:text|content-desc)="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+        label, x1, y1, x2, y2 = m.group(1), *map(int, m.groups()[1:])
+        if text.lower() in label.lower():
+            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+            print(f"tapped '{label}'")
+            time.sleep(1.2)
+            return
+    print(f"NOT FOUND: {text}")
+    print(sorted(set(re.findall(r'text="([^"]+)"', xml))))
+
+
+def main():
+    cmd, arg = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else "")
+    if cmd == "shot":
+        os.makedirs(OUT, exist_ok=True)
+        time.sleep(0.8)
+        png = adb("exec-out", "screencap", "-p", binary=True)
+        path = os.path.join(OUT, arg + ".png")
+        open(path, "wb").write(png)
+        print(path)
+    elif cmd == "tap":
+        tap(arg)
+    elif cmd == "text":
+        adb("shell", "input", "text", arg.replace(" ", "%s"))
+    elif cmd == "back":
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
+    elif cmd == "scroll":
+        adb("shell", "input", "swipe", "540", "1800", "540", "700", "300")
+        time.sleep(1)
+    elif cmd == "dump":
+        print(sorted(set(re.findall(r'text="([^"]+)"', dump()))))
+
+
+if __name__ == "__main__":
+    main()
