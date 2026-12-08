@@ -9,7 +9,7 @@
 ## Start here (next session)
 1. Open the **Medium_Phone_API_36.1** emulator from Android Studio's Device Manager. It opens straight on our app. Do not cold boot it or wipe it (see "Emulator" in section 2).
 2. Build and install: `.\gradlew testDebugUnitTest assembleDebug`, then `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
-3. Open decisions waiting on the user: **map view** (see "Google Maps cost" in section 3), **Firebase** (shelved), **signing key** for the release APK.
+3. Waiting on the user: the **Google Maps API key** (promised for 9 Dec, steps in "Map view" in section 3), **Firebase** (shelved), **signing key** for the release APK.
 4. Next build work: day 5 items in section 3, plus the rest of the accessibility checks.
 
 ---
@@ -19,7 +19,7 @@
 | Item | Status |
 |---|---|
 | Android app, all core screens | Done |
-| Business rules + unit tests (23) | Done, all passing |
+| Business rules + unit tests (28) | Done, all passing |
 | Day 3 to 4 features (no backend needed) | Done on 8 Dec (see below) |
 | Checked on emulator, screenshots | Done ([screenshots](screenshots)) |
 | README | Done ([../README.md](../README.md)) |
@@ -50,6 +50,7 @@
 - **Badges** on the Requests tab: requests to answer (hosts) or hosts to thank (guests).
 - **Accessibility:** headings on section titles, live count on steppers, clear labels on icon buttons and the bell.
 - **Real app icon:** a round table with a crescent and four seats, one open (gold). Themed (monochrome) icon for Android 13+.
+- **Map view (built 8 Dec, waiting for the key):** List / Map switch on the Iftars screen (Material 3 Expressive connected toggle buttons). The map shows one pin per area with the number of open iftars, inside a soft 1.5 km circle. Never an exact address. Tap a pin to see that area's iftars in a panel; tap one to open it. Areas the map does not know yet show as chips at the top. **Without a key** the Map view shows the same iftars grouped by area, with a "The map is almost ready" card, so the demo still works.
 
 ### Decisions made (do not redo)
 - **Native Kotlin + Jetpack Compose.** Latest stable libraries only, versions checked on Google Maven / Maven Central on 7 Dec 2026. **Do not copy setup, versions or patterns from older apps.**
@@ -59,7 +60,7 @@
 - All business rules live in `FakeRepository` behind the `AppRepository` interface. A backend only needs a new `AppRepository` implementation bound in `core/data/DataModule.kt`.
 
 ### Versions in use (`gradle/libs.versions.toml`)
-AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Material 3 1.5.0), Navigation 3 1.2.2, Material 3 adaptive Navigation 3 1.3.0, WorkManager 2.12.0, Lifecycle 2.11.1, Activity 1.13.0, Core 1.19.1, Splashscreen 1.2.0, Hilt 2.61 (+ androidx.hilt 1.4.0), Coroutines 1.11.0, Serialization 1.13.0, compileSdk 37.2, targetSdk 37, minSdk 26.
+AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Material 3 1.5.0), Navigation 3 1.2.2, Material 3 adaptive Navigation 3 1.3.0, WorkManager 2.12.0, Lifecycle 2.11.1, Activity 1.13.0, Core 1.19.1, Splashscreen 1.2.0, Hilt 2.61 (+ androidx.hilt 1.4.0), Maps Compose 9.0.1, Play services Maps 20.1.0, Coroutines 1.11.0, Serialization 1.13.0, compileSdk 37.2, targetSdk 37, minSdk 26.
 
 ---
 
@@ -132,7 +133,7 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [ ] Demo or real switch: a simple setting or build-time default inside the one build. **Not an environment picker and not flavors.**
 - [ ] Seed script or admin screen for the 3 demo mosques.
 - [ ] Optional: Firebase Emulator Suite for local testing (needs the `firebase` CLI through npm).
-- [ ] Tests: keep the 23 unit tests green; add rules tests if the emulator is set up.
+- [ ] Tests: keep the 28 unit tests green; add rules tests if the emulator is set up.
 
 ### Day 3: trust and reminders
 - [x] Reminder notification before iftar for accepted guests and hosts (WorkManager, local). FCM push comes with the backend.
@@ -141,7 +142,21 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [x] Hosts can edit or remove a seat; guests are told if it is removed.
 
 ### Day 4: discovery and polish
-- [ ] Map view of open seats (area level only, never the exact address). **Needs a decision:** Google Maps (needs a Maps API key from the user) or an area-only view without a map provider.
+- [x] Map view of open seats, area pins on Google Maps (built 8 Dec). Area coordinates live in `core/data/Areas.kt` (demo city: Toronto). Tested without a key only.
+- [ ] **Add the Google Maps key (user, 9 Dec)** and check the real map on the emulator.
+
+#### Map view: adding the key (simple steps)
+1. In Google Cloud console, pick or make a project (personal or team) and turn on billing.
+2. Turn on **Maps SDK for Android** for that project.
+3. Make an API key. Under **Application restrictions** pick **Android apps** and add:
+   - Package name: `com.seatatthetable.app`
+   - SHA-1 (this PC's debug key): `E9:A5:5B:13:CC:85:87:80:4A:92:7D:D3:21:E5:4E:B5:19:3C:75:50`
+   Under **API restrictions** pick only **Maps SDK for Android**.
+4. Open `seat-at-the-table/local.properties` (it is gitignored) and add one line: `MAPS_API_KEY=your-key-here`
+5. Rebuild and install. The Map view now shows the real map. Nothing else needs to change.
+- Never commit the key. It only lives in `local.properties` (or the `MAPS_API_KEY` environment variable).
+- The release APK will have its own SHA-1 once the signing key is decided; add it to the same API key then.
+- New seats with an area name that is not in `Areas.kt` still show up, as chips above the map. Add more areas there if needed.
 
 #### Google Maps cost (checked 8 Dec 2026)
 | What | Free | After that |

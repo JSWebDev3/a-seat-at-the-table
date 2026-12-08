@@ -17,6 +17,9 @@ coroutines = "1.11.0"
 serialization = "1.13.0"
 junit = "4.13.2"
 turbine = "1.2.1"
+# Google Maps (checked on Google Maven and Maven Central on 2026-12-08).
+mapsCompose = "9.0.1"
+playServicesMaps = "20.1.0"
 
 [libraries]
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -38,6 +41,10 @@ androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runt
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 # List-detail scenes for Navigation 3 (two panes on tablets and foldables).
 androidx-compose-material3-adaptive-navigation3 = { module = "androidx.compose.material3.adaptive:adaptive-navigation3", version.ref = "adaptiveNavigation3" }
+
+# Area pins on a Google map. The API key comes from local.properties (MAPS_API_KEY), never from git.
+maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
+play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "playServicesMaps" }
 
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 

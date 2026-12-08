@@ -16,6 +16,10 @@ Built for the Ramadan non-profit competition, **Social Good** track. The researc
 |---|---|---|---|
 | ![](docs/screenshots/16-thank-you-sheet.png) | ![](docs/screenshots/19-reminder-sample.png) | ![](docs/screenshots/21-host-updates.png) | ![](docs/screenshots/29-admin-reports.png) |
 
+| Map view (by area, until the Maps key is added) | List with the List / Map switch |
+|---|---|
+| ![](docs/screenshots/31-map-no-key.png) | ![](docs/screenshots/32-list-with-toggle.png) |
+
 Tablet: list and detail side by side.
 
 ![](docs/screenshots/30-tablet-list-detail.png)
@@ -30,6 +34,7 @@ Tablet: list and detail side by side.
 6. Safety: "Mosque iftars only" option for a guest's first visit, a "Report a problem" button, and a safety guide.
 7. **Reminders:** 30 minutes before iftar (with the address), and a nudge after to **say thank you** to the host.
 8. Hosts can **edit or remove** a seat; guests who asked are told. Mosque admins see **reports** and can remove an iftar.
+9. **Map view:** one pin per area with the number of open iftars, inside a soft circle. Never an exact address.
 
 ## Try it (demo accounts)
 
@@ -57,6 +62,7 @@ Latest stable versions as of 7 Dec 2026, all in [gradle/libs.versions.toml](grad
 | Motion | Shared element container transform (card to detail), shared-axis screen transitions, predictive back, fade-through tabs, animated FAB, animated content and list items, haptics |
 | Navigation | Navigation 3 with type-safe `@Serializable` keys, list-detail scenes on tablets, adaptive `NavigationSuiteScaffold` (bottom bar on phones, rail on tablets), predictive back |
 | Background work | WorkManager for iftar reminders, notification deep links |
+| Maps | Maps Compose 9 (Google Maps SDK for Android): area pins, circles, composable markers. Key from `local.properties`, never in git |
 | Architecture | One ViewModel per screen exposing a `StateFlow` UI state, Hilt for dependency injection, repository interface |
 | Text input | State-based `TextFieldState` text fields |
 | Other | Splash screen API, edge to edge, dynamic colour ready (off by default to keep the brand colours) |
@@ -90,6 +96,8 @@ Open the `seat-at-the-table` folder in Android Studio and press Run. Or from a t
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
+**Google Maps key (optional):** add `MAPS_API_KEY=your-key` to `local.properties` (gitignored). Without it the app still builds, and the Map view lists open iftars by area instead. Setup steps are in [docs/PROGRESS.md](docs/PROGRESS.md) ("Map view: adding the key").
+
 **Emulator:** use the Medium Phone (API 36.1) emulator from Android Studio's Device Manager. On the build PC, cold booting the emulator crashes, so it relies on its saved Quick Boot snapshot. Don't wipe it. Details are in [docs/PROGRESS.md](docs/PROGRESS.md), section 2.
 
 **Windows note:** if Gradle fails with `Unable to establish loopback connection`, your temp folder path has a short `~1` name in it. Point TEMP and TMP at a plain folder first, for example:
@@ -102,7 +110,7 @@ $env:TEMP="C:\gtmp"; $env:TMP="C:\gtmp"; $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixd
 
 Full status, build gotchas and the day by day task list are in [docs/PROGRESS.md](docs/PROGRESS.md).
 
-- Map view of open seats (area level only). Google Maps would cost $0 for plain area pins, but needs a billing account and API key.
+- Add the Google Maps key so the map view shows the real map (built and waiting for the key)
 - Real backend (for example Firebase Auth and Firestore) behind `AppRepository` (on hold for now)
 - Launch partner: one real mosque or student group to seed real seats
 - Signed release APK and a 60-second demo video

@@ -24,7 +24,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -120,6 +128,7 @@ fun SeatsRoute(
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val user = s.user
     val isHost = user?.role == Role.HOST
+    var showMap by rememberSaveable { mutableStateOf(false) }
 
     AppScaffold(
         title = "Open iftar seats",
@@ -132,7 +141,7 @@ fun SeatsRoute(
                 icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                 text = { Text("Offer seats") },
                 modifier = Modifier
-                    .animateFloatingActionButton(visible = isHost, alignment = Alignment.BottomEnd)
+                    .animateFloatingActionButton(visible = isHost && !showMap, alignment = Alignment.BottomEnd)
                     .semantics { contentDescription = "Offer seats" },
             )
         },
@@ -141,29 +150,17 @@ fun SeatsRoute(
             LoadingState(Modifier.padding(padding))
             return@AppScaffold
         }
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = padding.calculateBottomPadding() + 96.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding()),
         ) {
-            s.pendingMosqueName?.let { mosque ->
-                item(key = "pending") {
-                    Banner(
-                        R.drawable.ic_info,
-                        "Waiting for $mosque to approve you. You can look around, but you can't post seats yet.",
-                    )
-                }
-            }
-            if (s.rejected) {
-                item(key = "rejected") { Banner(R.drawable.ic_info, "Your mosque did not approve this profile. Please contact them.") }
-            }
-            item(key = "filters") {
+            // Fixed header: List / Map switch and the filters, shared by both views.
+            Column(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ListMapToggle(showMap, onChange = { showMap = it })
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(DayFilter.entries) { f ->
                         FilterChip(selected = s.filters.day == f, onClick = { vm.setDay(f) }, label = { Text(f.label) })
@@ -188,21 +185,103 @@ fun SeatsRoute(
                     }
                 }
             }
-            if (s.items.isEmpty()) {
-                item(key = "empty") {
-                    EmptyState(
-                        R.drawable.ic_event_seat,
-                        "No open seats match",
-                        "Try another day or remove a filter. New seats are added every day of Ramadan.",
-                        Modifier
-                            .fillMaxWidth()
-                            .animateItem(),
+            val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+            AnimatedContent(
+                targetState = showMap,
+                transitionSpec = { fadeIn(fadeInSpec) togetherWith fadeOut(fadeOutSpec) },
+                label = "list or map",
+                modifier = Modifier.weight(1f),
+            ) { map ->
+                if (map) {
+                    AreaMapView(
+                        s.items,
+                        onOpenSeat = onOpenSeat,
+                        modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
                     )
+                } else {
+                    SeatList(s, listState, padding, onOpenSeat)
                 }
             }
-            items(s.items, key = { it.seat.id }) { item ->
-                SeatCard(item, onClick = { onOpenSeat(item.seat.id) }, modifier = Modifier.animateItem())
+        }
+    }
+}
+
+@Composable
+private fun SeatList(s: SeatsUiState, listState: LazyListState, padding: PaddingValues, onOpenSeat: (String) -> Unit) {
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 4.dp,
+            bottom = padding.calculateBottomPadding() + 96.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        s.pendingMosqueName?.let { mosque ->
+            item(key = "pending") {
+                Banner(
+                    R.drawable.ic_info,
+                    "Waiting for $mosque to approve you. You can look around, but you can't post seats yet.",
+                )
             }
+        }
+        if (s.rejected) {
+            item(key = "rejected") { Banner(R.drawable.ic_info, "Your mosque did not approve this profile. Please contact them.") }
+        }
+        if (s.items.isEmpty()) {
+            item(key = "empty") {
+                EmptyState(
+                    R.drawable.ic_event_seat,
+                    "No open seats match",
+                    "Try another day or remove a filter. New seats are added every day of Ramadan.",
+                    Modifier
+                        .fillMaxWidth()
+                        .animateItem(),
+                )
+            }
+        }
+        items(s.items, key = { it.seat.id }) { item ->
+            SeatCard(item, onClick = { onOpenSeat(item.seat.id) }, modifier = Modifier.animateItem())
+        }
+    }
+}
+
+/** Material 3 Expressive connected toggle buttons: List or Map. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ListMapToggle(showMap: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        ToggleButton(
+            checked = !showMap,
+            onCheckedChange = { onChange(false) },
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { role = SemanticsRole.RadioButton },
+        ) {
+            Icon(painterResource(R.drawable.ic_list), null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+            Text("List")
+        }
+        ToggleButton(
+            checked = showMap,
+            onCheckedChange = { onChange(true) },
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { role = SemanticsRole.RadioButton },
+        ) {
+            Icon(painterResource(R.drawable.ic_map), null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+            Text("Map")
         }
     }
 }
