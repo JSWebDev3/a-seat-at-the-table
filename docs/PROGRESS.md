@@ -1,6 +1,6 @@
 # A Seat at the Table: Progress and Next Tasks
 
-**Last updated:** 8 December 2026, end of day 2 of 5
+**Last updated:** 8 December 2026, end of day 2 of 5 (latest commit: Prayers tab and carpools)
 **Competition:** Ramadan non-profit competition, Social Good track. Application accepted. Day 1 = 7 Dec 2026, so the last build day is 11 Dec 2026.
 **Idea:** help people who are alone in Ramadan find an open iftar seat with an approved family, mosque or student group. Research: [../../ramadan-problem-research.md](../../ramadan-problem-research.md) (idea #1).
 
@@ -9,8 +9,20 @@
 ## Start here (next session)
 1. Open the **Medium_Phone_API_36.1** emulator from Android Studio's Device Manager. It opens straight on our app. Do not cold boot it or wipe it (see "Emulator" in section 2).
 2. Build and install: `.\gradlew testDebugUnitTest assembleDebug`, then `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
-3. Waiting on the user: the **Google Maps API key** (promised for 9 Dec, steps in "Map view" in section 3), **Firebase** (shelved), **signing key** for the release APK.
-4. Next build work: day 5 items in section 3, plus the rest of the accessibility checks.
+3. Waiting on the user:
+   - the **Google Maps API key** (promised for 9 Dec, steps in "Map view" in section 3)
+   - **Report and block for rides plus an 18+ rule:** offered as the next build step on 8 Dec, no answer yet
+   - **charity or mosque umbrella, insurance, lawyer:** people work, not code (see [liability-research.md](liability-research.md))
+   - **Firebase** (shelved) and the **signing key** for the release APK
+4. Next build work, in order:
+   - check the real map once the key is in
+   - Report and block for rides, an emergency card in Safety, and the 18+ rule (if the user says yes)
+   - day 5 items in section 3
+   - the rest of the accessibility checks
+5. To demo the newest features:
+   - **Prayers tab as the Rahman family:** accept Omar's ride request, then offer a ride.
+   - **Prayers tab as Aisha:** on Jumuah, see her accepted ride with the pickup point.
+   - **Iftars, Map:** iftars grouped by area until the key is added.
 
 ---
 
@@ -21,6 +33,9 @@
 | Android app, all core screens | Done |
 | Business rules + unit tests (41) | Done, all passing |
 | Day 3 to 4 features (no backend needed) | Done on 8 Dec (see below) |
+| Map view (area pins) | Built 8 Dec, waiting for the Maps key |
+| Prayers tab (Taraweeh, Jumuah, Eid) + free carpools | Built and checked on the emulator 8 Dec |
+| Liability research | Done 8 Dec ([liability-research.md](liability-research.md)) |
 | Checked on emulator, screenshots | Done ([screenshots](screenshots)) |
 | README | Done ([../README.md](../README.md)) |
 | Emulator | Fixed on 8 Dec: Medium_Phone_API_36.1 now opens on our app, not an old app from an earlier project. See section 2. |
