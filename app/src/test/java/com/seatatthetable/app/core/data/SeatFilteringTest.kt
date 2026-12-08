@@ -3,25 +3,32 @@ package com.seatatthetable.app.core.data
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 
 class SeatFilteringTest {
     private val today = LocalDate.of(2027, 2, 20)
     private val guest = User("g", "Guest", "g@x.app", Role.GUEST, "Downtown")
     private val host = User("h", "Host", "h@x.app", Role.HOST, "Downtown", mosqueId = "m1", hostType = HostType.FAMILY)
 
-    private fun seat(id: String, date: LocalDate, type: HostType = HostType.FAMILY, hostId: String = "other", time: String = "5:00 PM",
+    private fun seat(id: String, date: LocalDate, type: HostType = HostType.FAMILY, hostId: String = "other", time: LocalTime = LocalTime.of(17, 0),
                      family: Boolean = false, sisters: Boolean = false) =
         Seat(id, hostId, "Host $id", type, "m1", date, time, "Downtown", "addr", 4, 4, familyFriendly = family, sistersOnly = sisters)
 
     private val seats = listOf(
         seat("past", today.minusDays(1)),
         seat("tomorrow", today.plusDays(1)),
-        seat("today-late", today, time = "5:30 PM"),
-        seat("today-mosque", today, type = HostType.MOSQUE, time = "5:00 PM", family = true),
+        seat("today-late", today, time = LocalTime.of(17, 30)),
+        seat("today-mosque", today, type = HostType.MOSQUE, time = LocalTime.of(17, 0), family = true),
         seat("mine", today.plusDays(2), hostId = "h", sisters = true),
     )
 
     private fun ids(user: User, f: SeatFilters = SeatFilters()) = visibleSeats(seats, user, f, today).map { it.id }
+
+    @Test
+    fun `hides removed seats`() {
+        val removed = seat("gone", today).copy(removed = true)
+        assertEquals(emptyList<String>(), visibleSeats(listOf(removed), guest, SeatFilters(), today).map { it.id })
+    }
 
     @Test
     fun `hides past seats and sorts by date then time`() {

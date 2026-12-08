@@ -1,6 +1,8 @@
 package com.seatatthetable.app.core.data
 
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 enum class Role { GUEST, HOST }
 
@@ -13,7 +15,8 @@ enum class HostType(val label: String) {
 /** A host must be approved by a partner mosque before they can post seats. */
 enum class Approval { PENDING, APPROVED, REJECTED }
 
-enum class RequestStatus { PENDING, ACCEPTED, DECLINED, CANCELLED }
+/** HOST_CANCELLED: the host (or the mosque team) removed the iftar after the guest asked. */
+enum class RequestStatus { PENDING, ACCEPTED, DECLINED, CANCELLED, HOST_CANCELLED }
 
 data class Mosque(
     val id: String,
@@ -45,7 +48,7 @@ data class Seat(
     val hostType: HostType,
     val mosqueId: String,
     val date: LocalDate,
-    val iftarTime: String,
+    val iftarTime: LocalTime,
     /** Shown to everyone. */
     val area: String,
     /** Shown only to the host and to guests whose request was accepted. */
@@ -55,8 +58,13 @@ data class Seat(
     val notes: String = "",
     val sistersOnly: Boolean = false,
     val familyFriendly: Boolean = false,
+    /** Removed by the host or the mosque team. Kept so guests can see what happened. */
+    val removed: Boolean = false,
 ) {
     val isMosqueIftar: Boolean get() = hostType == HostType.MOSQUE
+    val startsAt: LocalDateTime get() = date.atTime(iftarTime)
+    /** Seats already given to accepted guests. */
+    val taken: Int get() = totalSeats - seatsLeft
 }
 
 data class SeatRequest(
@@ -67,6 +75,8 @@ data class SeatRequest(
     val partySize: Int,
     val message: String,
     val status: RequestStatus = RequestStatus.PENDING,
+    /** The guest's thank-you note after the iftar, if they sent one. */
+    val thankYou: String? = null,
 ) {
     val isActive: Boolean get() = status == RequestStatus.PENDING || status == RequestStatus.ACCEPTED
 }
@@ -75,13 +85,29 @@ data class Report(
     val id: String,
     val seatId: String,
     val reporterId: String,
+    val reporterName: String,
     val reason: String,
+    val createdAt: LocalDateTime,
+    val resolved: Boolean = false,
 )
+
+/** In-app update for one user ("Your request was accepted", "Aisha says thank you"). */
+data class Notice(
+    val id: String,
+    val userId: String,
+    val kind: NoticeKind,
+    val text: String,
+    val seatId: String?,
+    val createdAt: LocalDateTime,
+    val read: Boolean = false,
+)
+
+enum class NoticeKind { NEW_REQUEST, CANCELLED, ACCEPTED, DECLINED, SEAT_CHANGED, SEAT_REMOVED, THANK_YOU, REPORT, APPROVAL }
 
 /** What a host fills in to offer seats. */
 data class SeatDraft(
     val date: LocalDate,
-    val iftarTime: String,
+    val iftarTime: LocalTime,
     val area: String,
     val address: String,
     val totalSeats: Int,

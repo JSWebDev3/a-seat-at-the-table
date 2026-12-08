@@ -9,6 +9,9 @@ import com.seatatthetable.app.core.data.Mosque
 import com.seatatthetable.app.core.data.Role
 import com.seatatthetable.app.core.data.SignInResult
 import com.seatatthetable.app.core.data.User
+import com.seatatthetable.app.core.data.RequestStatus
+import com.seatatthetable.app.core.data.canThank
+import java.time.LocalDateTime
 import com.seatatthetable.app.core.ui.Messenger
 import com.seatatthetable.app.core.ui.reportTo
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,7 +53,22 @@ class SessionViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SessionState.SignedOut)
 
     val messages = messenger.messages
+
+    /** Number on the Requests tab: requests to answer (hosts) or hosts to thank (guests). */
+    val badges: StateFlow<NavBadges> = combine(repo.currentUser, repo.seats, repo.requests) { user, seats, requests ->
+        if (user == null) return@combine NavBadges()
+        val byId = seats.associateBy { it.id }
+        val count = if (user.role == Role.HOST) {
+            requests.count { byId[it.seatId]?.hostId == user.id && it.status == RequestStatus.PENDING }
+        } else {
+            val now = LocalDateTime.now()
+            requests.count { it.guestId == user.id && canThank(it, byId[it.seatId], now) }
+        }
+        NavBadges(requests = count)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NavBadges())
 }
+
+data class NavBadges(val requests: Int = 0)
 
 @HiltViewModel
 class SignInViewModel @Inject constructor(

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +22,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +42,9 @@ import com.seatatthetable.app.core.data.Approval
 import com.seatatthetable.app.core.data.Mosque
 import com.seatatthetable.app.core.data.Role
 import com.seatatthetable.app.core.data.User
+import com.seatatthetable.app.core.reminders.ReminderScheduler
+import com.seatatthetable.app.core.reminders.ReminderSettings
+import com.seatatthetable.app.core.ui.rememberNotificationPermission
 import com.seatatthetable.app.core.ui.AppScaffold
 import com.seatatthetable.app.core.ui.ElevatedSection
 import com.seatatthetable.app.core.ui.GuestBadge
@@ -62,6 +67,8 @@ data class ProfileUiState(
     val mosque: Mosque? = null,
     val pendingHosts: List<User> = emptyList(),
     val reviewedHosts: List<User> = emptyList(),
+    val openReports: Int = 0,
+    val remindersOn: Boolean = true,
 )
 
 /** Shared by the Profile and Approvals screens. */
@@ -69,8 +76,10 @@ data class ProfileUiState(
 class ProfileViewModel @Inject constructor(
     private val repo: AppRepository,
     private val messenger: Messenger,
+    private val reminderSettings: ReminderSettings,
+    private val reminders: ReminderScheduler,
 ) : ViewModel() {
-    val state: StateFlow<ProfileUiState> =
+    private val base =
         combine(repo.currentUser, repo.users, repo.mosques) { user, users, mosques ->
             val hosts = users.filter { it.role == Role.HOST && it.mosqueId == user?.mosqueId && it.id != user?.id }
             ProfileUiState(
@@ -79,7 +88,22 @@ class ProfileViewModel @Inject constructor(
                 pendingHosts = if (user?.isMosqueAdmin == true) hosts.filter { it.approval == Approval.PENDING } else emptyList(),
                 reviewedHosts = if (user?.isMosqueAdmin == true) hosts.filter { it.approval != Approval.PENDING } else emptyList(),
             )
+        }
+
+    val state: StateFlow<ProfileUiState> =
+        combine(base, repo.reports, repo.seats, reminderSettings.enabled) { s, reports, seats, on ->
+            val mosqueSeats = seats.filter { it.mosqueId == s.user?.mosqueId }.map { it.id }.toSet()
+            s.copy(
+                openReports = if (s.user?.isMosqueAdmin == true) reports.count { !it.resolved && it.seatId in mosqueSeats } else 0,
+                remindersOn = on,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())
+
+    fun setReminders(on: Boolean) = reminderSettings.setEnabled(on)
+
+    fun previewReminder() {
+        if (!reminders.showPreview()) messenger.show("Please allow notifications first.")
+    }
 
     fun setMosqueIftarOnly(v: Boolean) = viewModelScope.launch { repo.setMosqueIftarOnly(v).reportTo(messenger) }
 
@@ -93,7 +117,12 @@ class ProfileViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ProfileRoute(onApprovals: () -> Unit, onSafety: () -> Unit, vm: ProfileViewModel = hiltViewModel()) {
+fun ProfileRoute(
+    onApprovals: () -> Unit,
+    onReports: () -> Unit,
+    onSafety: () -> Unit,
+    vm: ProfileViewModel = hiltViewModel(),
+) {
     val s by vm.state.collectAsStateWithLifecycle()
     val user = s.user ?: return
     val c = MaterialTheme.colorScheme
@@ -147,6 +176,8 @@ fun ProfileRoute(onApprovals: () -> Unit, onSafety: () -> Unit, vm: ProfileViewM
                 }
             }
 
+            RemindersSection(s.remindersOn, vm::setReminders, vm::previewReminder)
+
             ElevatedSection {
                 Column {
                     if (user.isMosqueAdmin) {
@@ -156,9 +187,39 @@ fun ProfileRoute(onApprovals: () -> Unit, onSafety: () -> Unit, vm: ProfileViewM
                             if (s.pendingHosts.isNotEmpty()) "${s.pendingHosts.size} waiting" else "Nobody waiting",
                             onApprovals,
                         )
+                        MenuRow(
+                            R.drawable.ic_flag,
+                            "Reports",
+                            if (s.openReports > 0) "${s.openReports} open" else "No open reports",
+                            onReports,
+                        )
                     }
                     MenuRow(R.drawable.ic_shield, "Safety and guidelines", "How we keep guests and hosts safe", onSafety)
                     MenuRow(R.drawable.ic_logout, "Sign out", null, vm::signOut)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RemindersSection(on: Boolean, onChange: (Boolean) -> Unit, onPreview: () -> Unit) {
+    val (granted, ask) = rememberNotificationPermission()
+    ElevatedSection {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SwitchRow(
+                "Iftar reminders",
+                on && granted,
+                onChange = { if (it && !granted) ask() else onChange(it) },
+                supporting = if (granted) "30 minutes before iftar, and a nudge to thank your host after."
+                else "Notifications are off for this app. Turn this on to allow them.",
+            )
+            if (on && granted) {
+                TextButton(onClick = onPreview) {
+                    Icon(painterResource(R.drawable.ic_alarm), null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                    Text("Show a sample reminder")
                 }
             }
         }

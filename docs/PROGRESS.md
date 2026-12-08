@@ -1,6 +1,6 @@
 # A Seat at the Table: Progress and Next Tasks
 
-**Last updated:** 7 December 2026, end of day 1 of 5
+**Last updated:** 8 December 2026, day 2 of 5
 **Competition:** Ramadan non-profit competition, Social Good track. Application accepted. Day 1 = 7 Dec 2026, so the last build day is 11 Dec 2026.
 **Idea:** help people who are alone in Ramadan find an open iftar seat with an approved family, mosque or student group. Research: [../../ramadan-problem-research.md](../../ramadan-problem-research.md) (idea #1).
 
@@ -11,11 +11,12 @@
 | Item | Status |
 |---|---|
 | Android app, all core screens | Done |
-| Business rules + unit tests (16) | Done, all passing |
+| Business rules + unit tests (23) | Done, all passing |
+| Day 3 to 4 features (no backend needed) | Done on 8 Dec (see below) |
 | Checked on emulator, screenshots | Done ([screenshots](screenshots)) |
 | README | Done ([../README.md](../README.md)) |
 | Git | Local repo at `C:\Code\npp-qa`, branch `main`, commits are local only. **Nothing pushed.** No remote set. |
-| Backend | **Not started.** Data is in memory and resets when the app closes. |
+| Backend | **Shelved for now (user's call on 8 Dec).** Data is in memory and resets when the app closes. |
 
 ### What works today (demo data)
 - Sign in by email, or one-tap demo accounts: Aisha (guest), The Rahman family (approved host), The Ali family (host waiting for approval), Imam Yusuf (mosque admin).
@@ -27,6 +28,20 @@
 - Guest can cancel; cancelling an accepted request gives the seats back.
 - Report a problem dialog, safety guide, sign out.
 
+### Added on day 2 (8 Dec)
+- **Hosts edit or remove a seat** (pencil and bin icons on their seat). Edit can't go below seats already given out. Guests who asked are told; their request shows "Iftar cancelled".
+- **Mosque admin reports:** Profile > Reports. Mark as handled, or remove the iftar. One demo report is seeded.
+- **Updates screen** (bell on the Iftars screen, with a badge): requests, replies, changes, removals, thank-you notes, approvals.
+- **Say thank you** after the iftar: bottom sheet with one-tap messages. The host sees it on the request and in Updates. A demo seat from yesterday lets Aisha try it straight away.
+- **Iftar reminders** (WorkManager + notifications): guest 30 min before (with the address), host 1 hour before, thank-you nudge 2 hours after. Tapping one opens the iftar. Profile has an on/off switch and "Show a sample reminder" for the demo video. Notification permission is asked in context.
+- **Iftar time is a real time now** (`LocalTime`), picked with the Material 3 time picker dialog.
+- **Modern motion:** card-to-detail container transform and the host badge flies between screens (shared elements), shared-axis screen transitions on the expressive motion scheme, predictive back shrink, fade-through between tabs, FAB that shrinks to an icon on scroll and animates in and out, animated counts and status pills, address "unlock" animation, list item animations, haptics on accept and on thank you, splash exit animation.
+- **Loading states:** Material 3 Expressive `LoadingIndicator` on first load and inside buttons while saving. The demo repository waits 450 ms per write so these show.
+- **Tablets and foldables:** list and detail side by side (Navigation 3 list-detail scene); the navigation rail stays visible.
+- **Badges** on the Requests tab: requests to answer (hosts) or hosts to thank (guests).
+- **Accessibility:** headings on section titles, live count on steppers, clear labels on icon buttons and the bell.
+- **Real app icon:** a round table with a crescent and four seats, one open (gold). Themed (monochrome) icon for Android 13+.
+
 ### Decisions made (do not redo)
 - **Native Kotlin + Jetpack Compose.** Latest stable libraries only, versions checked on Google Maven / Maven Central on 7 Dec 2026. **Do not copy setup, versions or patterns from older apps.**
 - **No environment picker and no build flavors.** One build.
@@ -35,7 +50,7 @@
 - All business rules live in `FakeRepository` behind the `AppRepository` interface. A backend only needs a new `AppRepository` implementation bound in `core/data/DataModule.kt`.
 
 ### Versions in use (`gradle/libs.versions.toml`)
-AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Material 3 1.5.0), Navigation 3 1.2.2, Lifecycle 2.11.1, Activity 1.13.0, Core 1.19.1, Splashscreen 1.2.0, Hilt 2.61 (+ androidx.hilt 1.4.0), Coroutines 1.11.0, Serialization 1.13.0, compileSdk 37.2, targetSdk 37, minSdk 26.
+AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Material 3 1.5.0), Navigation 3 1.2.2, Material 3 adaptive Navigation 3 1.3.0, WorkManager 2.12.0, Lifecycle 2.11.1, Activity 1.13.0, Core 1.19.1, Splashscreen 1.2.0, Hilt 2.61 (+ androidx.hilt 1.4.0), Coroutines 1.11.0, Serialization 1.13.0, compileSdk 37.2, targetSdk 37, minSdk 26.
 
 ---
 
@@ -52,7 +67,9 @@ AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Mater
 3. **adb locks folders:** if the emulator or adb is first started from inside `app/build/...`, Gradle cannot clean test results. Start the emulator from your home folder. Fix: `adb kill-server`.
 4. **`local.properties`** must use forward slashes: `sdk.dir=C\:/Users/aneeqkhan/AppData/Local/Android/Sdk` (gitignored).
 5. **Emulator keyboard** may pop a "Try out your stylus" sheet when typing via adb. Not an app bug; avoid typing in scripted checks or press Cancel.
-6. The Extended FAB ("Offer seats") does not show its text in a uiautomator dump; tap by coordinates (about 850, 1990 on the Medium Phone emulator).
+6. The "Offer seats" FAB now has a content description, so `python tools\adb_ui.py tap "Offer seats"` works. The tool also matches content descriptions, and `=TEXT` taps an exact match (useful when a dialog title and its button share a word).
+7. **Checking animations:** screenshots are too slow for transitions. Slow them down with `adb shell settings put global animator_duration_scale 10`, take screenshots, then set it back to `1`.
+8. **Tablet check without a tablet emulator:** `adb shell wm size 2400x1600` and `adb shell wm density 240`, then `wm size reset` and `wm density reset`.
 
 ### Handy commands
 - Build and test: `.\gradlew testDebugUnitTest assembleDebug` (from `seat-at-the-table`)
@@ -64,8 +81,8 @@ AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Mater
 
 ## 3. Upcoming tasks
 
-### Day 2 (next): Firebase backend
-The user chose this as the day 2 focus.
+### Firebase backend (shelved on 8 Dec, pick up when the user says)
+The user first chose this for day 2, then asked to shelve it and do the other items first.
 
 **Needs the user first (Claude must not do these):**
 - [ ] Create a Firebase project in the Firebase console (personal or team account) and add an Android app with package `com.seatatthetable.app`.
@@ -93,17 +110,17 @@ The user chose this as the day 2 focus.
 - [ ] Tests: keep the 16 unit tests green; add rules tests if the emulator is set up.
 
 ### Day 3: trust and reminders
-- [ ] Reminder notification before iftar for accepted guests and hosts (WorkManager or FCM).
-- [ ] "Thank your host" message after iftar.
-- [ ] Reports go to the mosque admin (list screen for admins).
-- [ ] Hosts can edit or remove a seat; guests are told if it is removed.
+- [x] Reminder notification before iftar for accepted guests and hosts (WorkManager, local). FCM push comes with the backend.
+- [x] "Thank your host" message after iftar.
+- [x] Reports go to the mosque admin (list screen for admins).
+- [x] Hosts can edit or remove a seat; guests are told if it is removed.
 
 ### Day 4: discovery and polish
-- [ ] Map view of open seats (area level only, never the exact address).
-- [ ] Empty, loading and error states for the network backend (Expressive `LoadingIndicator`).
-- [ ] Accessibility pass: TalkBack labels, font scaling, contrast in dark mode.
-- [ ] Tablet layout check (navigation rail).
-- [ ] Real app icon.
+- [ ] Map view of open seats (area level only, never the exact address). **Needs a decision:** Google Maps (needs a Maps API key from the user) or an area-only view without a map provider.
+- [x] Empty and loading states (Expressive `LoadingIndicator`). Error states come with the network backend.
+- [x] Accessibility pass, first round: headings, labels, live regions. Still to do: a full TalkBack walk-through, large font check, dark mode contrast check.
+- [x] Tablet layout check: navigation rail plus list-detail two-pane.
+- [x] Real app icon (adaptive + themed).
 
 ### Day 5: demo and submit
 - [ ] Launch partner: one real mosque or student group to seed real seats.

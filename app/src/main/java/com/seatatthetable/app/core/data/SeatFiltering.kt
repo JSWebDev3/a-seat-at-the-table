@@ -14,7 +14,7 @@ data class SeatFilters(
 /** Which seats a user sees on the list, in display order. Pure, so it is easy to test. */
 fun visibleSeats(seats: List<Seat>, user: User, filters: SeatFilters, today: LocalDate): List<Seat> =
     seats.asSequence()
-        .filter { !it.date.isBefore(today) }
+        .filter { !it.removed && !it.date.isBefore(today) }
         .filter {
             when (filters.day) {
                 DayFilter.ALL -> true

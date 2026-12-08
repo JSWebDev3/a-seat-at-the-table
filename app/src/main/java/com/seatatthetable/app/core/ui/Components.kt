@@ -1,6 +1,11 @@
 package com.seatatthetable.app.core.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,17 +13,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
@@ -36,6 +46,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -43,15 +57,24 @@ import androidx.compose.ui.unit.dp
 import com.seatatthetable.app.R
 import com.seatatthetable.app.core.data.HostType
 import com.seatatthetable.app.core.data.RequestStatus
+import com.seatatthetable.app.core.data.Seat
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
+private val timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+
+fun timeLabel(time: LocalTime): String = time.format(timeFormat)
+
+/** "Today, 4:48 PM" */
+fun whenLabel(seat: Seat, today: LocalDate = LocalDate.now()): String = "${dateLabel(seat.date, today)}, ${timeLabel(seat.iftarTime)}"
 
 fun dateLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
     today -> "Today"
     today.plusDays(1) -> "Tomorrow"
+    today.minusDays(1) -> "Yesterday"
     else -> date.format(dayFormat)
 }
 
@@ -107,14 +130,14 @@ fun HostType.icon(): Int = when (this) {
 
 /** Host icon on an expressive "cookie" shape, echoing the badge style of the competition cards. */
 @Composable
-fun HostBadge(type: HostType, size: Dp = 48.dp) {
+fun HostBadge(type: HostType, size: Dp = 48.dp, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val (bg, fg) = when (type) {
         HostType.FAMILY -> c.tertiaryContainer to c.onTertiaryContainer
         HostType.MOSQUE -> c.secondaryContainer to c.onSecondaryContainer
         HostType.MSA -> c.primaryContainer to c.onPrimaryContainer
     }
-    ShapeBadge(type.icon(), bg, fg, size, type.label)
+    ShapeBadge(type.icon(), bg, fg, size, type.label, modifier)
 }
 
 /** Guest avatar in the same badge style. */
@@ -126,9 +149,16 @@ fun GuestBadge(size: Dp = 48.dp) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ShapeBadge(@DrawableRes icon: Int, bg: Color, fg: Color, size: Dp, description: String) {
+private fun ShapeBadge(
+    @DrawableRes icon: Int,
+    bg: Color,
+    fg: Color,
+    size: Dp,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
             .clip(MaterialShapes.Cookie9Sided.toShape())
             .background(bg),
@@ -161,12 +191,18 @@ fun StatusPill(status: RequestStatus) {
         RequestStatus.ACCEPTED -> Pill("Accepted", c.secondaryContainer, c.onSecondaryContainer)
         RequestStatus.DECLINED -> Pill("Declined")
         RequestStatus.CANCELLED -> Pill("Cancelled")
+        RequestStatus.HOST_CANCELLED -> Pill("Iftar cancelled", c.errorContainer, c.onErrorContainer)
     }
 }
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = modifier)
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier.semantics { heading() },
+    )
 }
 
 @Composable
@@ -195,18 +231,29 @@ fun Stepper(value: Int, onChange: (Int) -> Unit, min: Int, max: Int, label: Stri
             onClick = { onChange(value - 1) },
             enabled = value > min,
             shapes = IconButtonDefaults.shapes(),
-        ) { Icon(painterResource(R.drawable.ic_remove), contentDescription = "Decrease") }
-        Text(
-            value.toString(),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(44.dp),
-        )
+        ) { Icon(painterResource(R.drawable.ic_remove), contentDescription = "Fewer: $label") }
+        AnimatedContent(
+            targetState = value,
+            transitionSpec = {
+                val up = targetState > initialState
+                (fadeIn() + scaleIn(initialScale = if (up) 0.6f else 1.4f)) togetherWith fadeOut()
+            },
+            label = "stepper",
+        ) { v ->
+            Text(
+                v.toString(),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .width(44.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         FilledTonalIconButton(
             onClick = { onChange(value + 1) },
             enabled = value < max,
             shapes = IconButtonDefaults.shapes(),
-        ) { Icon(painterResource(R.drawable.ic_add), contentDescription = "Increase") }
+        ) { Icon(painterResource(R.drawable.ic_add), contentDescription = "More: $label") }
     }
 }
 
@@ -271,4 +318,47 @@ fun ElevatedSection(modifier: Modifier = Modifier, content: @Composable () -> Un
         shape = MaterialTheme.shapes.extraLarge,
         content = content,
     )
+}
+
+/** Full-screen Material 3 Expressive loading indicator (shape-morphing). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LoadingState(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        LoadingIndicator(Modifier.size(64.dp))
+    }
+}
+
+/**
+ * Full-width primary button that morphs into an expressive loading indicator while [busy].
+ * The button keeps its size so the layout does not jump.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun BusyButton(
+    text: String,
+    busy: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Button(
+        onClick = { if (!busy) onClick() },
+        enabled = enabled,
+        shapes = ButtonDefaults.shapes(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp),
+    ) {
+        AnimatedContent(targetState = busy, label = "busy") { isBusy ->
+            if (isBusy) {
+                LoadingIndicator(
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(32.dp),
+                )
+            } else {
+                Text(text)
+            }
+        }
+    }
 }

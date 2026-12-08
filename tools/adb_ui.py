@@ -1,6 +1,6 @@
 """Tiny adb driver for emulator checks and screenshots.
 
-Usage: python tools/adb_ui.py shot NAME | tap TEXT | text STRING | back | scroll | dump
+Usage: python tools/adb_ui.py shot NAME | tap TEXT (=TEXT for an exact match) | text STRING | back | scroll | dump
 Run it from your home folder (not inside build/) so adb does not lock build folders.
 """
 import os, re, subprocess, sys, time
@@ -20,10 +20,16 @@ def dump():
 
 
 def tap(text):
+    """Tap the first node whose text or content description contains TEXT ("=TEXT" for an exact match)."""
+    exact = text.startswith("=")
+    text = text.lstrip("=")
     xml = dump()
-    for m in re.finditer(r'<node [^>]*?(?:text|content-desc)="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
-        label, x1, y1, x2, y2 = m.group(1), *map(int, m.groups()[1:])
-        if text.lower() in label.lower():
+    for node in re.findall(r'<node [^>]*>', xml):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        labels = re.findall(r'(?:text|content-desc)="([^"]*)"', node)
+        label = next((l for l in labels if (l.lower() == text.lower() if exact else text.lower() in l.lower())), None)
+        if b and label is not None:
+            x1, y1, x2, y2 = map(int, b.groups())
             adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
             print(f"tapped '{label}'")
             time.sleep(1.2)

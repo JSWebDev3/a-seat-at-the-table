@@ -12,6 +12,14 @@ Built for the Ramadan non-profit competition, **Social Good** track. The researc
 |---|---|---|---|
 | ![](docs/screenshots/07-guest-accepted.png) | ![](docs/screenshots/08-pending-host.png) | ![](docs/screenshots/10-approvals.png) | ![](docs/screenshots/11-post-seats.png) |
 
+| Say thank you | Iftar reminder | Updates | Mosque reports |
+|---|---|---|---|
+| ![](docs/screenshots/16-thank-you-sheet.png) | ![](docs/screenshots/19-reminder-sample.png) | ![](docs/screenshots/21-host-updates.png) | ![](docs/screenshots/29-admin-reports.png) |
+
+Tablet: list and detail side by side.
+
+![](docs/screenshots/30-tablet-list-detail.png)
+
 ## How it works
 
 1. **Hosts** (a family, a mosque or a student group) pick a partner mosque when they sign up.
@@ -20,6 +28,8 @@ Built for the Ramadan non-profit competition, **Social Good** track. The researc
 4. **Guests** browse open seats and send a request (how many people, plus an optional "salaam" message).
 5. The host **accepts or declines**. The guest only sees the **exact address after being accepted**.
 6. Safety: "Mosque iftars only" option for a guest's first visit, a "Report a problem" button, and a safety guide.
+7. **Reminders:** 30 minutes before iftar (with the address), and a nudge after to **say thank you** to the host.
+8. Hosts can **edit or remove** a seat; guests who asked are told. Mosque admins see **reports** and can remove an iftar.
 
 ## Try it (demo accounts)
 
@@ -27,10 +37,10 @@ The sign-in screen has four one-tap demo accounts:
 
 | Account | What to try |
 |---|---|
-| Aisha (guest) | Browse seats, filter, send a request, see the address once accepted |
+| Aisha (guest) | Browse seats, filter, send a request, see the address once accepted. My requests: say thank you for yesterday's iftar |
 | The Rahman family (approved host) | See requests, accept or decline, offer new seats |
 | The Ali family (host waiting for approval) | See the "waiting for approval" banner |
-| Imam Yusuf (mosque admin) | Profile > Host approvals: approve the Ali family |
+| Imam Yusuf (mosque admin) | Profile > Host approvals: approve the Ali family. Profile > Reports: handle a report |
 
 You can also type any new email to create your own guest or host profile.
 
@@ -43,8 +53,10 @@ Latest stable versions as of 7 Dec 2026, all in [gradle/libs.versions.toml](grad
 | Area | Choice |
 |---|---|
 | Language and UI | Kotlin 2.5, Jetpack Compose (BOM 2026.12.00) |
-| Design | Material 3 Expressive (`MaterialExpressiveTheme`, expressive motion, flexible app bars, shape-morphing buttons, `MaterialShapes` badges), Material Symbols icons |
-| Navigation | Navigation 3 with type-safe `@Serializable` keys, adaptive `NavigationSuiteScaffold` (bottom bar on phones, rail on tablets), predictive back |
+| Design | Material 3 Expressive (`MaterialExpressiveTheme`, expressive motion, flexible app bars, shape-morphing buttons, `LoadingIndicator`, `MaterialShapes` badges, time picker dialog, bottom sheet), Material Symbols icons, adaptive + themed app icon |
+| Motion | Shared element container transform (card to detail), shared-axis screen transitions, predictive back, fade-through tabs, animated FAB, animated content and list items, haptics |
+| Navigation | Navigation 3 with type-safe `@Serializable` keys, list-detail scenes on tablets, adaptive `NavigationSuiteScaffold` (bottom bar on phones, rail on tablets), predictive back |
+| Background work | WorkManager for iftar reminders, notification deep links |
 | Architecture | One ViewModel per screen exposing a `StateFlow` UI state, Hilt for dependency injection, repository interface |
 | Text input | State-based `TextFieldState` text fields |
 | Other | Splash screen API, edge to edge, dynamic colour ready (off by default to keep the brand colours) |
@@ -61,7 +73,9 @@ app/src/main/java/com/seatatthetable/app/
   feature/auth/     sign in, profile setup, session
   feature/seats/    seat list, seat detail, offer seats
   feature/requests/ guest and host request lists
-  feature/profile/  profile, host approvals, safety guide
+  feature/profile/  profile, host approvals, reports, safety guide
+  feature/updates/  in-app updates (requests, replies, thank-you notes)
+  core/reminders/   reminder planning, WorkManager worker, notifications, deep links
 ```
 
 All business rules (who can post, seat counts, address privacy, approvals) live in `FakeRepository` and are covered by unit tests. A real backend only needs a new `AppRepository` implementation, bound in `core/data/DataModule.kt`.
@@ -87,6 +101,5 @@ $env:TEMP="C:\gtmp"; $env:TMP="C:\gtmp"; $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixd
 Full status, build gotchas and the day by day task list are in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 - Real backend (for example Firebase Auth and Firestore) behind `AppRepository`
-- Reminder before iftar, and a "thank your host" message after
 - Map view of open seats
 - Launch partner: one real mosque or student group to seed real seats
