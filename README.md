@@ -20,6 +20,10 @@ Built for the Ramadan non-profit competition, **Social Good** track. The researc
 |---|---|
 | ![](docs/screenshots/31-map-no-key.png) | ![](docs/screenshots/32-list-with-toggle.png) |
 
+| Prayers (Taraweeh, Jumuah, Eid) | Driver: answer a ride request | Rider: accepted, pickup shown | Ask for a ride |
+|---|---|---|---|
+| ![](docs/screenshots/33-prayers-taraweeh.png) | ![](docs/screenshots/35-driver-request.png) | ![](docs/screenshots/37-rider-accepted.png) | ![](docs/screenshots/38-ask-ride-dialog.png) |
+
 Tablet: list and detail side by side.
 
 ![](docs/screenshots/30-tablet-list-detail.png)
@@ -35,6 +39,7 @@ Tablet: list and detail side by side.
 7. **Reminders:** 30 minutes before iftar (with the address), and a nudge after to **say thank you** to the host.
 8. Hosts can **edit or remove** a seat; guests who asked are told. Mosque admins see **reports** and can remove an iftar.
 9. **Map view:** one pin per area with the number of open iftars, inside a soft circle. Never an exact address.
+10. **Prayers and rides:** Taraweeh, Jumuah and Eid places near you, with **free carpools** from mosque-approved drivers. The pickup point is shared only after the driver accepts. One ride per driver per day, and drivers confirm a valid licence and insurance.
 
 ## Try it (demo accounts)
 
@@ -43,7 +48,7 @@ The sign-in screen has four one-tap demo accounts:
 | Account | What to try |
 |---|---|
 | Aisha (guest) | Browse seats, filter, send a request, see the address once accepted. My requests: say thank you for yesterday's iftar |
-| The Rahman family (approved host) | See requests, accept or decline, offer new seats |
+| The Rahman family (approved host) | See requests, accept or decline, offer new seats. Prayers: accept Omar's ride request, offer a ride |
 | The Ali family (host waiting for approval) | See the "waiting for approval" banner |
 | Imam Yusuf (mosque admin) | Profile > Host approvals: approve the Ali family. Profile > Reports: handle a report |
 
@@ -81,6 +86,7 @@ app/src/main/java/com/seatatthetable/app/
   feature/requests/ guest and host request lists
   feature/profile/  profile, host approvals, reports, safety guide
   feature/updates/  in-app updates (requests, replies, thank-you notes)
+  feature/prayers/  Taraweeh, Jumuah and Eid places, carpools, offer a ride
   core/reminders/   reminder planning, WorkManager worker, notifications, deep links
 ```
 
@@ -111,6 +117,7 @@ $env:TEMP="C:\gtmp"; $env:TMP="C:\gtmp"; $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixd
 Full status, build gotchas and the day by day task list are in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 - Add the Google Maps key so the map view shows the real map (built and waiting for the key)
+- Report and block for rides, 18+ rule, and the legal and insurance steps in [docs/liability-research.md](docs/liability-research.md)
 - Real backend (for example Firebase Auth and Firestore) behind `AppRepository` (on hold for now)
 - Launch partner: one real mosque or student group to seed real seats
 - Signed release APK and a 60-second demo video

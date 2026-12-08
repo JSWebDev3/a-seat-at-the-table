@@ -675,11 +675,16 @@ fun PostSeatRoute(editSeatId: String?, onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun IftarTimeDialog(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) -> Unit) {
+internal fun IftarTimeDialog(
+    initial: LocalTime,
+    onDismiss: () -> Unit,
+    onPick: (LocalTime) -> Unit,
+    title: String = "Iftar time (Maghrib)",
+) {
     val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = false)
     TimePickerDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Iftar time (Maghrib)") },
+        title = { Text(title) },
         confirmButton = { TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) { Text("OK") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) {

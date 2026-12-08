@@ -83,7 +83,13 @@ class UpdatesViewModel @Inject constructor(private val repo: AppRepository) : Vi
 }
 
 @Composable
-fun UpdatesRoute(onBack: () -> Unit, onOpenSeat: (String) -> Unit, vm: UpdatesViewModel = hiltViewModel()) {
+fun UpdatesRoute(
+    onBack: () -> Unit,
+    onOpenSeat: (String) -> Unit,
+    onOpenPlace: (String) -> Unit = {},
+    vm: UpdatesViewModel = hiltViewModel(),
+) {
+    fun open(n: Notice): (() -> Unit)? = n.seatId?.let { id -> { onOpenSeat(id) } } ?: n.placeId?.let { id -> { onOpenPlace(id) } }
     val s by vm.state.collectAsStateWithLifecycle()
     AppScaffold(title = "Updates", subtitle = if (s.fresh.isNotEmpty()) "${s.fresh.size} new" else null, onBack = onBack) { padding ->
         when {
@@ -109,13 +115,13 @@ fun UpdatesRoute(onBack: () -> Unit, onOpenSeat: (String) -> Unit, vm: UpdatesVi
                 if (s.fresh.isNotEmpty()) {
                     item(key = "h-new") { SectionTitle("New", Modifier.padding(vertical = 4.dp)) }
                     items(s.fresh, key = { it.id }) { n ->
-                        NoticeRow(n, isNew = true, onClick = n.seatId?.let { id -> { onOpenSeat(id) } }, modifier = Modifier.animateItem())
+                        NoticeRow(n, isNew = true, onClick = open(n), modifier = Modifier.animateItem())
                     }
                 }
                 if (s.earlier.isNotEmpty()) {
                     item(key = "h-earlier") { SectionTitle("Earlier", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                     items(s.earlier, key = { it.id }) { n ->
-                        NoticeRow(n, isNew = false, onClick = n.seatId?.let { id -> { onOpenSeat(id) } }, modifier = Modifier.animateItem())
+                        NoticeRow(n, isNew = false, onClick = open(n), modifier = Modifier.animateItem())
                     }
                 }
             }
@@ -177,6 +183,10 @@ private fun NoticeKind.look(): Look {
         NoticeKind.THANK_YOU -> Look(R.drawable.ic_volunteer_activism, c.secondaryContainer, c.onSecondaryContainer)
         NoticeKind.REPORT -> Look(R.drawable.ic_flag, c.errorContainer, c.onErrorContainer)
         NoticeKind.APPROVAL -> Look(R.drawable.ic_verified, c.primaryContainer, c.onPrimaryContainer)
+        NoticeKind.RIDE_REQUEST -> Look(R.drawable.ic_directions_car, c.tertiaryContainer, c.onTertiaryContainer)
+        NoticeKind.RIDE_ACCEPTED -> Look(R.drawable.ic_directions_car, c.secondaryContainer, c.onSecondaryContainer)
+        NoticeKind.RIDE_DECLINED, NoticeKind.RIDE_CANCELLED -> Look(R.drawable.ic_directions_car, c.surfaceContainerHighest, c.onSurface)
+        NoticeKind.RIDE_REMOVED -> Look(R.drawable.ic_delete, c.errorContainer, c.onErrorContainer)
     }
 }
 

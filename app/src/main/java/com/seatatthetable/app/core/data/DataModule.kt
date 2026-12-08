@@ -13,4 +13,9 @@ object DataModule {
     @Provides
     @Singleton
     fun provideRepository(): AppRepository = FakeRepository(latencyMs = 450)
+
+    /** Prayer places and carpools. Uses the main repository for the signed-in user and for updates. */
+    @Provides
+    @Singleton
+    fun provideCommunity(app: AppRepository): CommunityRepository = FakeCommunityRepository(app, latencyMs = 450)
 }

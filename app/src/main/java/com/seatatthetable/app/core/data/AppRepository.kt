@@ -43,6 +43,9 @@ interface AppRepository {
     suspend fun reportSeat(seatId: String, reason: String): Result<Unit>
     suspend fun resolveReport(reportId: String): Result<Unit>
     suspend fun markNoticesRead(): Result<Unit>
+
+    /** Adds an in-app update for a user. Used by other parts of the app, such as carpools. */
+    fun addNotice(userId: String, kind: NoticeKind, text: String, seatId: String? = null, placeId: String? = null)
 }
 
 /** A guest can say thank you once, after the iftar has started, if they were accepted. */

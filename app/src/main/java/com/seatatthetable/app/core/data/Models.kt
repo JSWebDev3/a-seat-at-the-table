@@ -100,9 +100,14 @@ data class Notice(
     val seatId: String?,
     val createdAt: LocalDateTime,
     val read: Boolean = false,
+    /** Set for carpool updates: the prayer place to open. */
+    val placeId: String? = null,
 )
 
-enum class NoticeKind { NEW_REQUEST, CANCELLED, ACCEPTED, DECLINED, SEAT_CHANGED, SEAT_REMOVED, THANK_YOU, REPORT, APPROVAL }
+enum class NoticeKind {
+    NEW_REQUEST, CANCELLED, ACCEPTED, DECLINED, SEAT_CHANGED, SEAT_REMOVED, THANK_YOU, REPORT, APPROVAL,
+    RIDE_REQUEST, RIDE_ACCEPTED, RIDE_DECLINED, RIDE_CANCELLED, RIDE_REMOVED,
+}
 
 /** What a host fills in to offer seats. */
 data class SeatDraft(

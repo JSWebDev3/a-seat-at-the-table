@@ -56,6 +56,9 @@ import com.seatatthetable.app.feature.auth.OnboardingRoute
 import com.seatatthetable.app.feature.auth.SessionState
 import com.seatatthetable.app.feature.auth.SessionViewModel
 import com.seatatthetable.app.feature.auth.SignInRoute
+import com.seatatthetable.app.feature.prayers.OfferRideRoute
+import com.seatatthetable.app.feature.prayers.PlaceDetailRoute
+import com.seatatthetable.app.feature.prayers.PrayersRoute
 import com.seatatthetable.app.feature.profile.ApprovalsRoute
 import com.seatatthetable.app.feature.profile.ProfileRoute
 import com.seatatthetable.app.feature.profile.ReportsRoute
@@ -78,15 +81,20 @@ import kotlinx.serialization.Serializable
 @Serializable data object ApprovalsKey : NavKey
 @Serializable data object ReportsKey : NavKey
 @Serializable data object SafetyKey : NavKey
+@Serializable data object PrayersKey : NavKey
+@Serializable data class PrayerPlaceKey(val placeId: String) : NavKey
+@Serializable data class OfferRideKey(val placeId: String) : NavKey
 
 private enum class TopLevel(val key: NavKey, @DrawableRes val icon: Int, @DrawableRes val selectedIcon: Int) {
     SEATS(SeatsKey, R.drawable.ic_home, R.drawable.ic_home_filled),
+    PRAYERS(PrayersKey, R.drawable.ic_mosque, R.drawable.ic_mosque),
     REQUESTS(RequestsKey, R.drawable.ic_inbox, R.drawable.ic_inbox_filled),
     PROFILE(ProfileKey, R.drawable.ic_person, R.drawable.ic_person_filled),
     ;
 
     fun label(user: User) = when (this) {
         SEATS -> "Iftars"
+        PRAYERS -> "Prayers"
         REQUESTS -> if (user.role == Role.HOST) "Requests" else "My requests"
         PROFILE -> "Profile"
     }
@@ -136,7 +144,9 @@ private fun MainShell(user: User, session: SessionViewModel) {
 
     fun navigate(key: NavKey) {
         // In two-pane mode a new detail replaces the old one instead of stacking up.
-        if (wide && key is SeatDetailKey && backStack.lastOrNull() is SeatDetailKey) backStack.removeAt(backStack.lastIndex)
+        val last = backStack.lastOrNull()
+        val sameDetail = (key is SeatDetailKey && last is SeatDetailKey) || (key is PrayerPlaceKey && last is PrayerPlaceKey)
+        if (wide && sameDetail) backStack.removeAt(backStack.lastIndex)
         backStack.add(key)
     }
 
@@ -160,7 +170,8 @@ private fun MainShell(user: User, session: SessionViewModel) {
     }
 
     val tabMeta = NavDisplay.transitionSpec(transitions.fadeThrough())
-    val placeholder = ListDetailSceneStrategy.listPane(detailPlaceholder = { DetailPlaceholder() })
+    val placeholder = ListDetailSceneStrategy.listPane(detailPlaceholder = { DetailPlaceholder("Pick an iftar to see the details") })
+    val prayerPlaceholder = ListDetailSceneStrategy.listPane(detailPlaceholder = { DetailPlaceholder("Pick a place to see its rides") })
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -168,6 +179,7 @@ private fun MainShell(user: User, session: SessionViewModel) {
                 val selected = currentTab == tab
                 val count = when (tab) {
                     TopLevel.REQUESTS -> badges.requests
+                    TopLevel.PRAYERS -> badges.rides
                     else -> 0
                 }
                 item(
@@ -210,6 +222,18 @@ private fun MainShell(user: User, session: SessionViewModel) {
                                 onUpdates = { navigate(UpdatesKey) },
                             )
                         }
+                        entry<PrayersKey>(metadata = tabMeta + prayerPlaceholder) {
+                            PrayersRoute(onOpenPlace = { navigate(PrayerPlaceKey(it)) })
+                        }
+                        entry<PrayerPlaceKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                            PlaceDetailRoute(
+                                key.placeId,
+                                onBack = ::back,
+                                onOfferRide = { navigate(OfferRideKey(it)) },
+                                onSafety = { navigate(SafetyKey) },
+                            )
+                        }
+                        entry<OfferRideKey> { key -> OfferRideRoute(key.placeId, onBack = ::back) }
                         entry<RequestsKey>(metadata = tabMeta + placeholder) {
                             RequestsRoute(onOpenSeat = { navigate(SeatDetailKey(it)) })
                         }
@@ -221,7 +245,11 @@ private fun MainShell(user: User, session: SessionViewModel) {
                             )
                         }
                         entry<UpdatesKey>(metadata = placeholder) {
-                            UpdatesRoute(onBack = ::back, onOpenSeat = { navigate(SeatDetailKey(it)) })
+                            UpdatesRoute(
+                                onBack = ::back,
+                                onOpenSeat = { navigate(SeatDetailKey(it)) },
+                                onOpenPlace = { navigate(PrayerPlaceKey(it)) },
+                            )
                         }
                         entry<ReportsKey>(metadata = placeholder) {
                             ReportsRoute(onBack = ::back, onOpenSeat = { navigate(SeatDetailKey(it)) })
@@ -246,7 +274,7 @@ private fun MainShell(user: User, session: SessionViewModel) {
 
 /** Right-hand pane on tablets before an iftar is picked. */
 @Composable
-private fun DetailPlaceholder() {
+private fun DetailPlaceholder(text: String) {
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -258,6 +286,6 @@ private fun DetailPlaceholder() {
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(56.dp),
         )
-        Text("Pick an iftar to see the details", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
 }

@@ -140,6 +140,25 @@ fun HostBadge(type: HostType, size: Dp = 48.dp, modifier: Modifier = Modifier) {
     ShapeBadge(type.icon(), bg, fg, size, type.label, modifier)
 }
 
+/** Badge for a prayer place, in the same style as host badges. */
+@Composable
+fun PrayerBadge(kind: com.seatatthetable.app.core.data.PrayerKind, size: Dp = 48.dp, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val (icon, colors) = when (kind) {
+        com.seatatthetable.app.core.data.PrayerKind.TARAWEEH -> R.drawable.ic_mosque to (c.secondaryContainer to c.onSecondaryContainer)
+        com.seatatthetable.app.core.data.PrayerKind.JUMUAH -> R.drawable.ic_group to (c.primaryContainer to c.onPrimaryContainer)
+        com.seatatthetable.app.core.data.PrayerKind.EID -> R.drawable.ic_volunteer_activism to (c.tertiaryContainer to c.onTertiaryContainer)
+    }
+    ShapeBadge(icon, colors.first, colors.second, size, kind.label, modifier)
+}
+
+/** Badge for a ride. */
+@Composable
+fun RideBadge(size: Dp = 48.dp) {
+    val c = MaterialTheme.colorScheme
+    ShapeBadge(R.drawable.ic_directions_car, c.primaryContainer, c.onPrimaryContainer, size, "Ride")
+}
+
 /** Guest avatar in the same badge style. */
 @Composable
 fun GuestBadge(size: Dp = 48.dp) {
@@ -184,14 +203,14 @@ fun Pill(
 }
 
 @Composable
-fun StatusPill(status: RequestStatus) {
+fun StatusPill(status: RequestStatus, forRide: Boolean = false) {
     val c = MaterialTheme.colorScheme
     when (status) {
-        RequestStatus.PENDING -> Pill("Waiting for host", c.tertiaryContainer, c.onTertiaryContainer)
+        RequestStatus.PENDING -> Pill(if (forRide) "Waiting for driver" else "Waiting for host", c.tertiaryContainer, c.onTertiaryContainer)
         RequestStatus.ACCEPTED -> Pill("Accepted", c.secondaryContainer, c.onSecondaryContainer)
         RequestStatus.DECLINED -> Pill("Declined")
         RequestStatus.CANCELLED -> Pill("Cancelled")
-        RequestStatus.HOST_CANCELLED -> Pill("Iftar cancelled", c.errorContainer, c.onErrorContainer)
+        RequestStatus.HOST_CANCELLED -> Pill(if (forRide) "Ride cancelled" else "Iftar cancelled", c.errorContainer, c.onErrorContainer)
     }
 }
 

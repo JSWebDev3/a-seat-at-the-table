@@ -4,6 +4,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.seatatthetable.app.core.data.AppRepository
+import com.seatatthetable.app.core.data.CommunityRepository
+import com.seatatthetable.app.feature.prayers.pendingForDriver
 import com.seatatthetable.app.core.data.HostType
 import com.seatatthetable.app.core.data.Mosque
 import com.seatatthetable.app.core.data.Role
@@ -41,6 +43,7 @@ sealed interface SessionState {
 @HiltViewModel
 class SessionViewModel @Inject constructor(
     repo: AppRepository,
+    community: CommunityRepository,
     draft: SignUpDraft,
     messenger: Messenger,
 ) : ViewModel() {
@@ -55,7 +58,9 @@ class SessionViewModel @Inject constructor(
     val messages = messenger.messages
 
     /** Number on the Requests tab: requests to answer (hosts) or hosts to thank (guests). */
-    val badges: StateFlow<NavBadges> = combine(repo.currentUser, repo.seats, repo.requests) { user, seats, requests ->
+    val badges: StateFlow<NavBadges> = combine(
+        repo.currentUser, repo.seats, repo.requests, community.carpools, community.rideRequests,
+    ) { user, seats, requests, carpools, rideRequests ->
         if (user == null) return@combine NavBadges()
         val byId = seats.associateBy { it.id }
         val count = if (user.role == Role.HOST) {
@@ -64,11 +69,12 @@ class SessionViewModel @Inject constructor(
             val now = LocalDateTime.now()
             requests.count { it.guestId == user.id && canThank(it, byId[it.seatId], now) }
         }
-        NavBadges(requests = count)
+        NavBadges(requests = count, rides = pendingForDriver(user.id, carpools, rideRequests))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NavBadges())
 }
 
-data class NavBadges(val requests: Int = 0)
+/** [rides]: ride requests waiting for this driver (Prayers tab). */
+data class NavBadges(val requests: Int = 0, val rides: Int = 0)
 
 @HiltViewModel
 class SignInViewModel @Inject constructor(

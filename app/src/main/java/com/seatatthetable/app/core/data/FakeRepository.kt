@@ -341,6 +341,10 @@ class FakeRepository(
         _notices.update { it + Notice(newId(), userId, kind, text, seatId, clock()) }
     }
 
+    override fun addNotice(userId: String, kind: NoticeKind, text: String, seatId: String?, placeId: String?) {
+        _notices.update { it + Notice(newId(), userId, kind, text, seatId, clock(), placeId = placeId) }
+    }
+
     private fun day(date: LocalDate): String = when (date) {
         today() -> "today"
         today().plusDays(1) -> "tomorrow"

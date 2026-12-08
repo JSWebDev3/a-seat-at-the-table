@@ -19,7 +19,7 @@
 | Item | Status |
 |---|---|
 | Android app, all core screens | Done |
-| Business rules + unit tests (28) | Done, all passing |
+| Business rules + unit tests (41) | Done, all passing |
 | Day 3 to 4 features (no backend needed) | Done on 8 Dec (see below) |
 | Checked on emulator, screenshots | Done ([screenshots](screenshots)) |
 | README | Done ([../README.md](../README.md)) |
@@ -50,6 +50,13 @@
 - **Badges** on the Requests tab: requests to answer (hosts) or hosts to thank (guests).
 - **Accessibility:** headings on section titles, live count on steppers, clear labels on icon buttons and the bell.
 - **Real app icon:** a round table with a crescent and four seats, one open (gold). Themed (monochrome) icon for Android 13+.
+- **Prayers tab: Taraweeh, Jumuah and Eid places, with free carpools (built 8 Dec).**
+  - Connected toggle for Taraweeh / Jumuah / Eid. Each place shows times, address (public, it's a mosque or Eid ground), parking, notes, sisters' section, wheelchair access, and a "Directions" button (opens the phone's maps app, no API key needed).
+  - **Carpools:** approved hosts and mosque admins can offer a ride (day, leaving time, free seats, leaving-from area, pickup point, ride back too, sisters only). Riders ask for 1 to 3 seats with a salaam note. The driver accepts or declines. The **pickup point is shared only after the driver accepts** (same idea as the iftar address).
+  - Rules (from the liability research): rides are **free** (no payments in the app), **one ride per driver per day** (Ontario carpool rule), and the driver must **confirm a valid licence and car insurance**. Jumuah rides only on Fridays, Eid rides only on Eid day, Taraweeh any night in the next two weeks.
+  - Updates and a badge on the Prayers tab for ride requests, accepts, declines, cancels and removals. Removing a ride tells everyone who asked. The mosque admin of that place can also remove a ride.
+  - Code: `core/data/Community.kt`, `FakeCommunityRepository.kt` (separate from iftars), `feature/prayers/`. Demo data: 3 Taraweeh, 3 Jumuah and 2 Eid places, 3 rides, 2 ride requests.
+  - Not yet: "Report a problem" and blocking for rides, a map of prayer places.
 - **Map view (built 8 Dec, waiting for the key):** List / Map switch on the Iftars screen (Material 3 Expressive connected toggle buttons). The map shows one pin per area with the number of open iftars, inside a soft 1.5 km circle. Never an exact address. Tap a pin to see that area's iftars in a panel; tap one to open it. Areas the map does not know yet show as chips at the top. **Without a key** the Map view shows the same iftars grouped by area, with a "The map is almost ready" card, so the demo still works.
 
 ### Decisions made (do not redo)
@@ -76,7 +83,7 @@ AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Mater
 2. **Hilt 2.61 cannot read Kotlin 2.5 metadata.** Fixed by adding `ksp(libs.kotlin.metadata.jvm)` (version follows Kotlin). Remove when Hilt ships a newer reader.
 3. **adb locks folders:** if the emulator or adb is first started from inside `app/build/...`, Gradle cannot clean test results. Start the emulator from your home folder. Fix: `adb kill-server`.
 4. **`local.properties`** must use forward slashes: `sdk.dir=C\:/Users/aneeqkhan/AppData/Local/Android/Sdk` (gitignored).
-5. **Emulator keyboard** may pop a "Try out your stylus" sheet when typing via adb. Not an app bug; avoid typing in scripted checks or press Cancel.
+5. **Emulator keyboard** may pop a "Try out your stylus" sheet or a handwriting toolbar that eats typed text. Not an app bug. Fix on the emulator: `adb shell settings put secure stylus_handwriting_enabled 0` (done on Medium_Phone on 8 Dec).
 6. The "Offer seats" FAB now has a content description, so `python tools\adb_ui.py tap "Offer seats"` works. The tool also matches content descriptions, and `=TEXT` taps an exact match (useful when a dialog title and its button share a word).
 7. **Checking animations:** screenshots are too slow for transitions. Slow them down with `adb shell settings put global animator_duration_scale 10`, take screenshots, then set it back to `1`.
 8. **Tablet check without a tablet emulator:** `adb shell wm size 2400x1600` and `adb shell wm density 240`, then `wm size reset` and `wm density reset`.
@@ -133,7 +140,7 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [ ] Demo or real switch: a simple setting or build-time default inside the one build. **Not an environment picker and not flavors.**
 - [ ] Seed script or admin screen for the 3 demo mosques.
 - [ ] Optional: Firebase Emulator Suite for local testing (needs the `firebase` CLI through npm).
-- [ ] Tests: keep the 28 unit tests green; add rules tests if the emulator is set up.
+- [ ] Tests: keep the 41 unit tests green; add rules tests if the emulator is set up.
 
 ### Day 3: trust and reminders
 - [x] Reminder notification before iftar for accepted guests and hosts (WorkManager, local). FCM push comes with the backend.
@@ -173,6 +180,15 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [x] Accessibility pass, first round: headings, labels, live regions. Still to do: a full TalkBack walk-through, large font check, dark mode contrast check.
 - [x] Tablet layout check: navigation rail plus list-detail two-pane.
 - [x] Real app icon (adaptive + themed).
+
+### Prayers and carpools (added 8 Dec)
+- [x] Taraweeh, Jumuah and Eid places with times, address, directions.
+- [x] Free carpools: offer, ask, accept or decline, cancel, remove, updates, badge.
+- [x] Liability research ([liability-research.md](liability-research.md)) and the first rules from it (free rides, one ride a day, licence and insurance confirmation).
+- [ ] Report a problem and block for rides; emergency card ("Call 911 first") in Safety.
+- [ ] 18+ rule at sign-up; minors only with a parent or guardian.
+- [ ] Ask the user: run under a registered charity or a mosque's umbrella? (Needs a lawyer and an insurance broker, see the research.)
+- [ ] Firestore model for places, carpools and ride requests when the backend comes back (pickup point in its own private document, like the address).
 
 ### Day 5: demo and submit
 - [ ] Launch partner: one real mosque or student group to seed real seats.
