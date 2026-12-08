@@ -1,8 +1,16 @@
 # A Seat at the Table: Progress and Next Tasks
 
-**Last updated:** 8 December 2026, day 2 of 5
+**Last updated:** 8 December 2026, end of day 2 of 5
 **Competition:** Ramadan non-profit competition, Social Good track. Application accepted. Day 1 = 7 Dec 2026, so the last build day is 11 Dec 2026.
 **Idea:** help people who are alone in Ramadan find an open iftar seat with an approved family, mosque or student group. Research: [../../ramadan-problem-research.md](../../ramadan-problem-research.md) (idea #1).
+
+---
+
+## Start here (next session)
+1. Open the **Medium_Phone_API_36.1** emulator from Android Studio's Device Manager. It opens straight on our app. Do not cold boot it or wipe it (see "Emulator" in section 2).
+2. Build and install: `.\gradlew testDebugUnitTest assembleDebug`, then `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
+3. Open decisions waiting on the user: **map view** (see "Google Maps cost" in section 3), **Firebase** (shelved), **signing key** for the release APK.
+4. Next build work: day 5 items in section 3, plus the rest of the accessibility checks.
 
 ---
 
@@ -15,6 +23,7 @@
 | Day 3 to 4 features (no backend needed) | Done on 8 Dec (see below) |
 | Checked on emulator, screenshots | Done ([screenshots](screenshots)) |
 | README | Done ([../README.md](../README.md)) |
+| Emulator | Fixed on 8 Dec: Medium_Phone_API_36.1 now opens on our app, not an old app from an earlier project. See section 2. |
 | Git | Local repo at `C:\Code\npp-qa`, branch `main`, commits are local only. **Nothing pushed.** No remote set. |
 | Backend | **Shelved for now (user's call on 8 Dec).** Data is in memory and resets when the app closes. |
 
@@ -71,9 +80,25 @@ AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Mater
 7. **Checking animations:** screenshots are too slow for transitions. Slow them down with `adb shell settings put global animator_duration_scale 10`, take screenshots, then set it back to `1`.
 8. **Tablet check without a tablet emulator:** `adb shell wm size 2400x1600` and `adb shell wm density 240`, then `wm size reset` and `wm density reset`.
 
+### Emulator (fixed on 8 Dec, read before touching it)
+**What the user saw:** the Medium_Phone emulator opened on an app from an earlier project, showing its environment picker. Our app never had a picker.
+
+**Why:** the emulator starts from a saved Quick Boot snapshot. That snapshot was from 24 March 2026 and had that other app open on its environment picker.
+
+**Fix:** our app was opened and a new snapshot was saved (`adb emu avd snapshot save default_boot`), then checked by closing and restarting the emulator. It now opens on our sign-in screen in about 20 seconds. The other app is still installed on the emulator; only the saved screen changed.
+
+**Things to know:**
+1. **Cold boots crash on this PC.** Any cold boot (or `-wipe-data`) of the Android 36.1 image loops forever: `surfaceflinger` aborts with `hasReadColorBufferDma` every few seconds. Tried and failed: GPU on, software graphics (`swiftshader_indirect`), `-feature -GLDMA,-GLDMA2`. Medium_Phone works only because it restores its snapshot. **Never cold boot or wipe Medium_Phone.**
+2. **Quick Boot saves on close.** Whatever app is open when you close the emulator is what you see next time. Open our app before closing. Or start it with `-no-snapshot-save` so the saved screen never changes.
+3. **Animations:** the old snapshot had window and transition animations set to 0 (probably for test automation). They are set back to 1 now. If transitions look missing, check `adb shell settings get global transition_animation_scale`.
+4. **Android 17 emulator:** "Seat at the Table (Android 17)" (`Seat_Android_17`, image `android-37.0` Google Play x86_64, emulator 37.3.10) was created on 8 Dec but hangs on the Google logo before Android starts (adb stays "offline"). Kept in Device Manager in case a later emulator update fixes it. Google has no 37.1 or 37.2 phone image yet.
+5. **Backup:** the old snapshot is at `C:\Users\aneeqkhan\.android\avd\Medium_Phone_snapshot_backup_2026-03-24` (2.1 GB). To restore it, close the emulator and copy it back over `Medium_Phone.avd\snapshots\default_boot`. Safe to delete if nobody needs it.
+6. **The AVD name is `Medium_Phone_API_36.1`** (not `Medium_Phone`), even though its folder is `Medium_Phone.avd`.
+7. **Always put a time limit on boot waits** in scripts. A wait loop with no limit ran for 1.5 hours on 8 Dec while the emulator was boot looping.
+
 ### Handy commands
 - Build and test: `.\gradlew testDebugUnitTest assembleDebug` (from `seat-at-the-table`)
-- Emulator: `emulator -avd Medium_Phone_API_36.1 -no-snapshot-save -no-boot-anim -no-audio`
+- Emulator: `emulator -avd Medium_Phone_API_36.1 -no-snapshot-save -no-audio` (start it from your home folder; never `-wipe-data`)
 - Install and launch: `adb install -r app\build\outputs\apk\debug\app-debug.apk` then `adb shell am start -n com.seatatthetable.app/.MainActivity`
 - Scripted taps and screenshots: `python tools\adb_ui.py tap "Aisha"`, `python tools\adb_ui.py shot 02-guest-seats`
 
@@ -107,7 +132,7 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [ ] Demo or real switch: a simple setting or build-time default inside the one build. **Not an environment picker and not flavors.**
 - [ ] Seed script or admin screen for the 3 demo mosques.
 - [ ] Optional: Firebase Emulator Suite for local testing (needs the `firebase` CLI through npm).
-- [ ] Tests: keep the 16 unit tests green; add rules tests if the emulator is set up.
+- [ ] Tests: keep the 23 unit tests green; add rules tests if the emulator is set up.
 
 ### Day 3: trust and reminders
 - [x] Reminder notification before iftar for accepted guests and hosts (WorkManager, local). FCM push comes with the backend.
@@ -117,6 +142,18 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 
 ### Day 4: discovery and polish
 - [ ] Map view of open seats (area level only, never the exact address). **Needs a decision:** Google Maps (needs a Maps API key from the user) or an area-only view without a map provider.
+
+#### Google Maps cost (checked 8 Dec 2026)
+| What | Free | After that |
+|---|---|---|
+| Map in an Android app (Maps SDK for Android) | Unlimited | Free |
+| Address lookup (Geocoding) | 10,000 a month | $5.00 per 1,000 |
+| Place search (Places Autocomplete) | 10,000 a month | $2.83 per 1,000 |
+| Place details (Essentials) | 10,000 a month | $5.00 per 1,000 |
+
+- Even the free map needs a Google Cloud **billing account with a card** and an API key. That must be set up by the user, not Claude.
+- For our use (area pins from fixed coordinates, no address search) the cost would be **$0**.
+- Sources: [Google Maps pricing](https://developers.google.com/maps/billing-and-pricing/pricing), [Maps SDK for Android usage and billing](https://developers.google.com/maps/documentation/android-sdk/usage-and-billing).
 - [x] Empty and loading states (Expressive `LoadingIndicator`). Error states come with the network backend.
 - [x] Accessibility pass, first round: headings, labels, live regions. Still to do: a full TalkBack walk-through, large font check, dark mode contrast check.
 - [x] Tablet layout check: navigation rail plus list-detail two-pane.
@@ -126,7 +163,7 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [ ] Launch partner: one real mosque or student group to seed real seats.
 - [ ] Seed realistic demo data in Firebase.
 - [ ] Record the 60-second demo (story in the research doc: Aisha, day 3 of Ramadan).
-- [ ] Signed release APK; final README and screenshots.
+- [ ] Signed release APK (**needs the user to decide** where the signing key lives; it must not be committed); final README and screenshots.
 - [ ] Push to a remote **only when the user asks**.
 
 ---
@@ -135,4 +172,5 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - Never push or open PRs unless the user asks. Commit locally as work goes.
 - No em dashes in code, docs, commits or chat.
 - Never put secrets in tracked files (`google-services.json` stays gitignored).
+- Never cold boot or wipe the Medium_Phone emulator, and time-limit every wait (section 2).
 - This is a personal hackathon project. Use personal accounts only, never work accounts or work test users.

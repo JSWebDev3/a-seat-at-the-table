@@ -90,16 +90,19 @@ Open the `seat-at-the-table` folder in Android Studio and press Run. Or from a t
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
+**Emulator:** use the Medium Phone (API 36.1) emulator from Android Studio's Device Manager. On the build PC, cold booting the emulator crashes, so it relies on its saved Quick Boot snapshot. Don't wipe it. Details are in [docs/PROGRESS.md](docs/PROGRESS.md), section 2.
+
 **Windows note:** if Gradle fails with `Unable to establish loopback connection`, your temp folder path has a short `~1` name in it. Point TEMP and TMP at a plain folder first, for example:
 
 ```powershell
 $env:TEMP="C:\gtmp"; $env:TMP="C:\gtmp"; $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=C:/gtmp"
 ```
 
-## Next steps (days 2 to 5)
+## Next steps (days 3 to 5)
 
 Full status, build gotchas and the day by day task list are in [docs/PROGRESS.md](docs/PROGRESS.md).
 
-- Real backend (for example Firebase Auth and Firestore) behind `AppRepository`
-- Map view of open seats
+- Map view of open seats (area level only). Google Maps would cost $0 for plain area pins, but needs a billing account and API key.
+- Real backend (for example Firebase Auth and Firestore) behind `AppRepository` (on hold for now)
 - Launch partner: one real mosque or student group to seed real seats
+- Signed release APK and a 60-second demo video
