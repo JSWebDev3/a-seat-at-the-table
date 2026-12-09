@@ -1,5 +1,9 @@
+@file:UseSerializers(LocalDateAsString::class, LocalTimeAsString::class, LocalDateTimeAsString::class)
+
 package com.seatatthetable.app.core.data
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import kotlinx.coroutines.flow.StateFlow
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -18,6 +22,7 @@ enum class PrayerKind(val label: String) {
  * A place where a prayer is held. Mosques and Eid grounds are public places, so the address is shown to everyone.
  * [times] are the start times (Jumuah and Eid often have more than one).
  */
+@Serializable
 data class PrayerPlace(
     val id: String,
     val kind: PrayerKind,
@@ -38,6 +43,7 @@ data class PrayerPlace(
  * A free ride to a prayer place, offered by a driver their mosque has approved.
  * [pickupPoint] is shared only with the driver and accepted riders, like a host's address.
  */
+@Serializable
 data class Carpool(
     val id: String,
     val placeId: String,
@@ -60,6 +66,7 @@ data class Carpool(
     val taken: Int get() = totalSeats - seatsLeft
 }
 
+@Serializable
 data class RideRequest(
     val id: String,
     val carpoolId: String,
@@ -76,6 +83,7 @@ data class RideRequest(
  * A problem with a ride. [aboutUserId] is the driver (when a rider reports) or a rider (when the driver reports).
  * Goes to the team of the place's mosque and of the driver's mosque.
  */
+@Serializable
 data class RideReport(
     val id: String,
     val carpoolId: String,

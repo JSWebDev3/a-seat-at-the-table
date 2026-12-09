@@ -10,16 +10,23 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.seatatthetable.app.core.data.DemoStore
 import com.seatatthetable.app.core.reminders.DeepLinks
 import com.seatatthetable.app.core.reminders.Notifications
 import com.seatatthetable.app.core.ui.theme.SeatTheme
 import com.seatatthetable.app.navigation.SeatApp
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var store: DemoStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setOnExitAnimationListener { splash ->
+        val splashScreen = installSplashScreen()
+        // Keep the splash up until the saved data has loaded (a few milliseconds), so the first screen is right.
+        splashScreen.setKeepOnScreenCondition { !(::store.isInitialized && store.ready.value) }
+        splashScreen.setOnExitAnimationListener { splash ->
             // The icon grows and fades while the splash slides away: a short, springy hand-off.
             val icon = splash.iconView
             AnimatorSet().apply {

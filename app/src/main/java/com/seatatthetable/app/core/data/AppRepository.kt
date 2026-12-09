@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDateTime
 
 /**
- * Everything the UI needs. Day 1 uses [FakeRepository] (in memory, with demo data).
+ * Everything the UI needs. Day 1 uses [FakeRepository] (in memory, with demo data, saved on the phone by [LocalStore]).
  * A Firebase version can implement the same interface later without touching the UI.
  */
 interface AppRepository {

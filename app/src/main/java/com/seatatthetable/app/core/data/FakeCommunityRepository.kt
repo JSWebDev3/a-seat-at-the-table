@@ -1,9 +1,11 @@
 package com.seatatthetable.app.core.data
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -223,6 +225,31 @@ class FakeCommunityRepository(
                 }
             }
         }
+    }
+
+    // ---------- Saving on the phone ----------
+
+    /** Every change to places and rides. [LocalStore] listens to this and saves a [snapshot]. */
+    val changes: Flow<Any?> = merge(_places, _carpools, _rideRequests, _rideReports)
+
+    fun snapshot(): CommunityData = CommunityData(
+        places = _places.value,
+        carpools = _carpools.value,
+        rideRequests = _rideRequests.value,
+        rideReports = _rideReports.value,
+    )
+
+    fun restore(data: CommunityData) {
+        _places.value = data.places
+        _carpools.value = data.carpools
+        _rideRequests.value = data.rideRequests
+        _rideReports.value = data.rideReports
+    }
+
+    /** Back to the starting demo places and rides. */
+    fun resetToDemo() {
+        _rideReports.value = emptyList()
+        seedDemoData()
     }
 
     // ---------- Helpers ----------

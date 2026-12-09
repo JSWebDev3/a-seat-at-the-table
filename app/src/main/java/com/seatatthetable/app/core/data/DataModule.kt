@@ -9,13 +9,23 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DataModule {
-    /** Demo data in memory, with a short fake delay so loading states show. Swap for a real backend here only. */
+    /** Demo data in memory (saved on the phone by LocalStore), with a short fake delay so loading states show. Swap for a real backend here only. */
     @Provides
     @Singleton
-    fun provideRepository(): AppRepository = FakeRepository(latencyMs = 450)
+    fun provideFakeRepository(): FakeRepository = FakeRepository(latencyMs = 450)
+
+    @Provides
+    fun provideRepository(fake: FakeRepository): AppRepository = fake
 
     /** Prayer places and carpools. Uses the main repository for the signed-in user and for updates. */
     @Provides
     @Singleton
-    fun provideCommunity(app: AppRepository): CommunityRepository = FakeCommunityRepository(app, latencyMs = 450)
+    fun provideFakeCommunity(app: FakeRepository): FakeCommunityRepository = FakeCommunityRepository(app, latencyMs = 450)
+
+    @Provides
+    fun provideCommunity(fake: FakeCommunityRepository): CommunityRepository = fake
+
+    /** Saves the demo data on the phone so it survives a restart. */
+    @Provides
+    fun provideStore(store: LocalStore): DemoStore = store
 }

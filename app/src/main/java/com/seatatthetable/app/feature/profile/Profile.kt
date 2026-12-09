@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.seatatthetable.app.R
+import com.seatatthetable.app.core.data.DemoStore
 import com.seatatthetable.app.core.data.AppRepository
 import com.seatatthetable.app.core.data.CommunityRepository
 import com.seatatthetable.app.core.data.canManageRide
@@ -88,6 +89,7 @@ class ProfileViewModel @Inject constructor(
     private val messenger: Messenger,
     private val reminderSettings: ReminderSettings,
     private val reminders: ReminderScheduler,
+    private val store: DemoStore,
 ) : ViewModel() {
     private val base =
         combine(repo.currentUser, repo.users, repo.mosques) { user, users, mosques ->
@@ -137,6 +139,12 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun signOut() = repo.signOut()
+
+    /** Clears everything added on this phone and signs out. */
+    fun resetDemo() = viewModelScope.launch {
+        store.reset()
+        messenger.show("Demo data reset.")
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -151,6 +159,7 @@ fun ProfileRoute(
     val user = s.user ?: return
     val c = MaterialTheme.colorScheme
     var showBlocked by remember { mutableStateOf(false) }
+    var confirmReset by remember { mutableStateOf(false) }
 
     AppScaffold(title = "Profile") { padding ->
         Column(
@@ -223,6 +232,7 @@ fun ProfileRoute(
                     if (s.blocked.isNotEmpty()) {
                         MenuRow(R.drawable.ic_block, "Blocked people", "${s.blocked.size} blocked", { showBlocked = true })
                     }
+                    MenuRow(R.drawable.ic_restart, "Reset demo data", "Start again from the sample iftars and rides", { confirmReset = true })
                     MenuRow(R.drawable.ic_logout, "Sign out", null, vm::signOut)
                 }
             }
@@ -230,6 +240,16 @@ fun ProfileRoute(
     }
     if (showBlocked) {
         BlockedDialog(s.blocked, onUnblock = vm::unblock, onDismiss = { showBlocked = false })
+    }
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            icon = { Icon(painterResource(R.drawable.ic_restart), null) },
+            title = { Text("Reset demo data?") },
+            text = { Text("Everything added on this phone is cleared, and you are signed out. The sample iftars, rides and accounts come back.") },
+            confirmButton = { TextButton(onClick = { confirmReset = false; vm.resetDemo() }) { Text("Reset") } },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+        )
     }
 }
 

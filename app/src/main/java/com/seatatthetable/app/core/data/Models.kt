@@ -1,5 +1,9 @@
+@file:UseSerializers(LocalDateAsString::class, LocalTimeAsString::class, LocalDateTimeAsString::class)
+
 package com.seatatthetable.app.core.data
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -18,12 +22,14 @@ enum class Approval { PENDING, APPROVED, REJECTED }
 /** HOST_CANCELLED: the host (or the mosque team) removed the iftar after the guest asked. */
 enum class RequestStatus { PENDING, ACCEPTED, DECLINED, CANCELLED, HOST_CANCELLED }
 
+@Serializable
 data class Mosque(
     val id: String,
     val name: String,
     val area: String,
 )
 
+@Serializable
 data class User(
     val id: String,
     val name: String,
@@ -47,6 +53,7 @@ data class User(
 fun blockedBetween(a: User?, b: User?): Boolean =
     a != null && b != null && (b.id in a.blockedIds || a.id in b.blockedIds)
 
+@Serializable
 data class Seat(
     val id: String,
     val hostId: String,
@@ -73,6 +80,7 @@ data class Seat(
     val taken: Int get() = totalSeats - seatsLeft
 }
 
+@Serializable
 data class SeatRequest(
     val id: String,
     val seatId: String,
@@ -87,6 +95,7 @@ data class SeatRequest(
     val isActive: Boolean get() = status == RequestStatus.PENDING || status == RequestStatus.ACCEPTED
 }
 
+@Serializable
 data class Report(
     val id: String,
     val seatId: String,
@@ -98,6 +107,7 @@ data class Report(
 )
 
 /** In-app update for one user ("Your request was accepted", "Aisha says thank you"). */
+@Serializable
 data class Notice(
     val id: String,
     val userId: String,

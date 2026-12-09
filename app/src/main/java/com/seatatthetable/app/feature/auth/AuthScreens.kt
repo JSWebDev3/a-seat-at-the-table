@@ -108,7 +108,7 @@ fun SignInRoute(vm: SignInViewModel = hiltViewModel()) {
             HorizontalDivider()
             SectionTitle("Try a demo account")
             Text(
-                "Demo mode: data stays on this phone and resets when the app closes.",
+                "Demo mode: data stays on this phone. You can reset it in Profile.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

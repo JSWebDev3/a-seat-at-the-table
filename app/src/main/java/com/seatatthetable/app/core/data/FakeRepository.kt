@@ -1,9 +1,11 @@
 package com.seatatthetable.app.core.data
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -13,7 +15,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * In-memory repository with demo data. Data resets when the app restarts.
+ * In-memory repository with demo data. [LocalStore] saves it on the phone, so it survives a restart.
  * All the business rules live here so they can be unit tested and copied into the real backend.
  *
  * @param latencyMs fake network delay for every write, so the app shows its loading states.
@@ -323,6 +325,37 @@ class FakeRepository(
     override suspend fun markNoticesRead(): Result<Unit> = act {
         val me = requireSignedIn()
         _notices.update { list -> list.map { if (it.userId == me.id && !it.read) it.copy(read = true) else it } }
+    }
+
+    // ---------- Saving on the phone ----------
+
+    /** Every change to the data. [LocalStore] listens to this and saves a [snapshot]. */
+    val changes: Flow<Any?> = merge(_currentUser, _users, _mosques, _seats, _requests, _reports, _notices)
+
+    fun snapshot(): AppData = AppData(
+        currentUserId = _currentUser.value?.id,
+        users = _users.value,
+        mosques = _mosques.value,
+        seats = _seats.value,
+        requests = _requests.value,
+        reports = _reports.value,
+        notices = _notices.value,
+    )
+
+    fun restore(data: AppData) {
+        _mosques.value = data.mosques
+        _users.value = data.users
+        _seats.value = data.seats
+        _requests.value = data.requests
+        _reports.value = data.reports
+        _notices.value = data.notices
+        _currentUser.value = data.users.firstOrNull { it.id == data.currentUserId }
+    }
+
+    /** Back to the starting demo data, signed out. */
+    fun resetToDemo() {
+        _currentUser.value = null
+        seedDemoData()
     }
 
     // ---------- Helpers ----------
