@@ -76,6 +76,7 @@ import com.seatatthetable.app.core.data.PrayerKind
 import com.seatatthetable.app.core.data.PrayerPlace
 import com.seatatthetable.app.core.data.RequestStatus
 import com.seatatthetable.app.core.data.RideRequest
+import com.seatatthetable.app.core.ui.FitText
 import com.seatatthetable.app.core.ui.BlockDialog
 import com.seatatthetable.app.core.ui.PersonMenu
 import com.seatatthetable.app.core.ui.ReportDialog
@@ -216,7 +217,7 @@ private fun KindToggle(selected: PrayerKind, onSelect: (PrayerKind) -> Unit, mod
                     .weight(1f)
                     .semantics { role = SemanticsRole.RadioButton },
             ) {
-                Text(if (kind == PrayerKind.EID) "Eid" else kind.label, maxLines = 1)
+                FitText(if (kind == PrayerKind.EID) "Eid" else kind.label)
             }
         }
     }
@@ -665,14 +666,18 @@ fun OfferRideRoute(placeId: String, onBack: () -> Unit) {
             )
             SwitchRow("Ride back too", s.returnRide, vm::setReturn)
             SwitchRow("Sisters only", s.sistersOnly, vm::setSisters)
+            // One checkbox for the whole card, so TalkBack reads the sentence with it.
             Surface(
-                onClick = { vm.setLicence(!s.licenceAndInsurance) },
+                checked = s.licenceAndInsurance,
+                onCheckedChange = vm::setLicence,
                 shape = MaterialTheme.shapes.large,
                 color = c.surfaceContainerLowest,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { role = SemanticsRole.Checkbox },
             ) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = s.licenceAndInsurance, onCheckedChange = vm::setLicence)
+                    Checkbox(checked = s.licenceAndInsurance, onCheckedChange = null)
                     Text("I have a valid driver's licence and car insurance.", Modifier.weight(1f))
                 }
             }

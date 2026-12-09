@@ -1,6 +1,6 @@
 # A Seat at the Table: Progress and Next Tasks
 
-**Last updated:** 8 December 2026, end of day 2 of 5 (latest commit: Prayers tab and carpools)
+**Last updated:** 9 December 2026, day 3 of 5 (latest work: ride safety and the accessibility checks)
 **Competition:** Ramadan non-profit competition, Social Good track. Application accepted. Day 1 = 7 Dec 2026, so the last build day is 11 Dec 2026.
 **Idea:** help people who are alone in Ramadan find an open iftar seat with an approved family, mosque or student group. Research: [../../ramadan-problem-research.md](../../ramadan-problem-research.md) (idea #1).
 
@@ -11,17 +11,19 @@
 2. Build and install: `.\gradlew testDebugUnitTest assembleDebug`, then `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
 3. Waiting on the user:
    - the **Google Maps API key** (promised for 9 Dec, steps in "Map view" in section 3)
-   - **Report and block for rides plus an 18+ rule:** offered as the next build step on 8 Dec, no answer yet
    - **charity or mosque umbrella, insurance, lawyer:** people work, not code (see [liability-research.md](liability-research.md))
    - **Firebase** (shelved) and the **signing key** for the release APK
 4. Next build work, in order:
    - check the real map once the key is in
-   - Report and block for rides, an emergency card in Safety, and the 18+ rule (if the user says yes)
    - day 5 items in section 3
-   - the rest of the accessibility checks
+   - one TalkBack walk-through by a person with the phone (the automated checks are done, see "Accessibility checks" in section 1)
+   - other ideas offered on 9 Dec, not started: keep data after a restart, UI tests, release build prep, demo prep, Urdu or Arabic
 5. To demo the newest features:
+   - **Ride safety as Aisha:** Prayers, Al-Noor Taraweeh, three-dot menu on the Rahman family's ride: Report a problem, or Block. After a block the ride is gone. Profile, Blocked people: Unblock.
+   - **Reports as Imam Yusuf:** Profile, Reports. Ride reports sit next to iftar reports, with "Remove ride".
+   - **Safety screen:** "Call 911 first" card at the top. The button opens the phone app with 911 filled in; it does not call.
+   - **Sign-up:** type a new email. "Create profile" stays off until "I am 18 or older" is ticked.
    - **Prayers tab as the Rahman family:** accept Omar's ride request, then offer a ride.
-   - **Prayers tab as Aisha:** on Jumuah, see her accepted ride with the pickup point.
    - **Iftars, Map:** iftars grouped by area until the key is added.
 
 ---
@@ -31,11 +33,13 @@
 | Item | Status |
 |---|---|
 | Android app, all core screens | Done |
-| Business rules + unit tests (41) | Done, all passing |
+| Business rules + unit tests (50) | Done, all passing |
 | Day 3 to 4 features (no backend needed) | Done on 8 Dec (see below) |
 | Map view (area pins) | Built 8 Dec, waiting for the Maps key |
 | Prayers tab (Taraweeh, Jumuah, Eid) + free carpools | Built and checked on the emulator 8 Dec |
 | Liability research | Done 8 Dec ([liability-research.md](liability-research.md)) |
+| Ride safety: report, block, emergency card, 18+ sign-up | Built and checked on the emulator 9 Dec |
+| Accessibility checks (labels, tap size, 200% font, dark mode contrast) | Done 9 Dec, fixes in. A spoken TalkBack walk-through still needs a person. |
 | Checked on emulator, screenshots | Done ([screenshots](screenshots)) |
 | README | Done ([../README.md](../README.md)) |
 | Emulator | Fixed on 8 Dec: Medium_Phone_API_36.1 now opens on our app, not an old app from an earlier project. See section 2. |
@@ -71,8 +75,22 @@
   - Rules (from the liability research): rides are **free** (no payments in the app), **one ride per driver per day** (Ontario carpool rule), and the driver must **confirm a valid licence and car insurance**. Jumuah rides only on Fridays, Eid rides only on Eid day, Taraweeh any night in the next two weeks.
   - Updates and a badge on the Prayers tab for ride requests, accepts, declines, cancels and removals. Removing a ride tells everyone who asked. The mosque admin of that place can also remove a ride.
   - Code: `core/data/Community.kt`, `FakeCommunityRepository.kt` (separate from iftars), `feature/prayers/`. Demo data: 3 Taraweeh, 3 Jumuah and 2 Eid places, 3 rides, 2 ride requests.
-  - Not yet: "Report a problem" and blocking for rides, a map of prayer places.
+  - Not yet: a map of prayer places.
 - **Map view (built 8 Dec, waiting for the key):** List / Map switch on the Iftars screen (Material 3 Expressive connected toggle buttons). The map shows one pin per area with the number of open iftars, inside a soft 1.5 km circle. Never an exact address. Tap a pin to see that area's iftars in a panel; tap one to open it. Areas the map does not know yet show as chips at the top. **Without a key** the Map view shows the same iftars grouped by area, with a "The map is almost ready" card, so the demo still works.
+
+### Added on day 3 (9 Dec)
+- **Report a problem for rides.** Three-dot menu on a ride (riders report the driver) and on each request row (the driver reports a rider who asked). Reports go to the team of the place's mosque **and** of the mosque that approved the driver. They show on the Reports screen next to iftar reports, with "Remove ride". The report dialog says "If someone is in danger, call 911 first."
+- **Block.** Same menu. Works both ways: you don't see each other's iftars or rides, and you can't ask each other. Open requests between the two are closed (seats go back). Nobody is told who blocked whom. Profile, "Blocked people" lists them with Unblock.
+- **Emergency card** at the top of Safety: "In an emergency, call 911 first", with a "Call 911" button that opens the phone app with 911 filled in (it never calls by itself). Safety also has new "For everyone" and "For rides" sections.
+- **18+ rule at sign-up.** "I am 18 or older" must be ticked to create a profile, and the repository checks it too. Under 18: a parent or guardian makes the account and brings them as part of their group.
+- **Code:** `core/ui/SafetyUi.kt` (report dialog, block dialog, three-dot menu, emergency card), `RideReport` and `canManageRide` in `Community.kt`, `blockedIds` on `User`, `blockUser` in both repositories. 9 new unit tests.
+
+### Accessibility checks (9 Dec)
+How: `tools/a11y_scan.py` reads each screen's accessibility tree on the emulator and flags tappable things with no label or too small. `-r` prints what TalkBack reads, in order. `tools/contrast_check.py` checks every text and background pair in `Theme.kt` against WCAG AA (4.5:1 for text).
+- **Labels and tap size:** all main screens for guest, host, driver and admin scan clean. Fixed: the switches on Profile, Offer seats and Offer ride had no label for TalkBack (the label was a separate text). The whole row is now one switch. Same fix for the licence checkbox on Offer ride.
+- **Large font (200%):** fixed the bottom bar ("Requests" broke into two lines) and the Taraweeh / Jumuah / Eid toggle (cut off). They now shrink to fit (`FitText` in `Components.kt`). Everything else wraps and scrolls fine. Screenshots 50 to 54.
+- **Dark mode and contrast:** all pairs pass in both themes after one fix: the light-mode green (`secondary`) was a little too light for the selected bottom bar label (4.2:1). Darkened from `#2E7D6B` to `#276E5E` (now 5.2:1). Screenshots 55 and 56.
+- **TalkBack:** turned on and checked that focus works, but adb swipes do not count as TalkBack gestures, so a spoken walk-through needs a person with the phone. The reading order from `a11y_scan.py -r` looks right (name, time, menu, details, main button).
 
 ### Decisions made (do not redo)
 - **Native Kotlin + Jetpack Compose.** Latest stable libraries only, versions checked on Google Maven / Maven Central on 7 Dec 2026. **Do not copy setup, versions or patterns from older apps.**
@@ -98,7 +116,9 @@ AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Mater
 2. **Hilt 2.61 cannot read Kotlin 2.5 metadata.** Fixed by adding `ksp(libs.kotlin.metadata.jvm)` (version follows Kotlin). Remove when Hilt ships a newer reader.
 3. **adb locks folders:** if the emulator or adb is first started from inside `app/build/...`, Gradle cannot clean test results. Start the emulator from your home folder. Fix: `adb kill-server`.
 4. **`local.properties`** must use forward slashes: `sdk.dir=C\:/Users/aneeqkhan/AppData/Local/Android/Sdk` (gitignored).
-5. **Emulator keyboard** may pop a "Try out your stylus" sheet or a handwriting toolbar that eats typed text. Not an app bug. Fix on the emulator: `adb shell settings put secure stylus_handwriting_enabled 0` (done on Medium_Phone on 8 Dec).
+5. **Emulator keyboard** may pop a "Try out your stylus" sheet or a handwriting toolbar that eats typed text. Not an app bug. Fix on the emulator: `adb shell settings put secure stylus_handwriting_enabled 0` (done on Medium_Phone on 8 Dec). After typing with `adb_ui.py text`, close the keyboard (`adb shell input keyevent 4`) before tapping lower on the screen, or the taps land on keys.
+9. **Black screenshots** mean the emulator screen went to sleep. Wake it with `adb shell input keyevent 224`. The screen timeout was set to 30 minutes on 9 Dec.
+10. **Tapping a dialog right as it opens** can land outside it and close it. Wait a second after opening a dialog before tapping inside it.
 6. The "Offer seats" FAB now has a content description, so `python tools\adb_ui.py tap "Offer seats"` works. The tool also matches content descriptions, and `=TEXT` taps an exact match (useful when a dialog title and its button share a word).
 7. **Checking animations:** screenshots are too slow for transitions. Slow them down with `adb shell settings put global animator_duration_scale 10`, take screenshots, then set it back to `1`.
 8. **Tablet check without a tablet emulator:** `adb shell wm size 2400x1600` and `adb shell wm density 240`, then `wm size reset` and `wm density reset`.
@@ -124,6 +144,8 @@ AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Mater
 - Emulator: `emulator -avd Medium_Phone_API_36.1 -no-snapshot-save -no-audio` (start it from your home folder; never `-wipe-data`)
 - Install and launch: `adb install -r app\build\outputs\apk\debug\app-debug.apk` then `adb shell am start -n com.seatatthetable.app/.MainActivity`
 - Scripted taps and screenshots: `python tools\adb_ui.py tap "Aisha"`, `python tools\adb_ui.py shot 02-guest-seats`
+- Accessibility scan of the open screen: `python tools\a11y_scan.py NAME -r`. Contrast: `python tools\contrast_check.py`
+- Large font: `adb shell settings put system font_scale 2.0` (back with `1.0`). Dark mode: `adb shell cmd uimode night yes` (back with `no`).
 
 ---
 
@@ -155,7 +177,7 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [ ] Demo or real switch: a simple setting or build-time default inside the one build. **Not an environment picker and not flavors.**
 - [ ] Seed script or admin screen for the 3 demo mosques.
 - [ ] Optional: Firebase Emulator Suite for local testing (needs the `firebase` CLI through npm).
-- [ ] Tests: keep the 41 unit tests green; add rules tests if the emulator is set up.
+- [ ] Tests: keep the 50 unit tests green; add rules tests if the emulator is set up.
 
 ### Day 3: trust and reminders
 - [x] Reminder notification before iftar for accepted guests and hosts (WorkManager, local). FCM push comes with the backend.
@@ -192,7 +214,8 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - For our use (area pins from fixed coordinates, no address search) the cost would be **$0**.
 - Sources: [Google Maps pricing](https://developers.google.com/maps/billing-and-pricing/pricing), [Maps SDK for Android usage and billing](https://developers.google.com/maps/documentation/android-sdk/usage-and-billing).
 - [x] Empty and loading states (Expressive `LoadingIndicator`). Error states come with the network backend.
-- [x] Accessibility pass, first round: headings, labels, live regions. Still to do: a full TalkBack walk-through, large font check, dark mode contrast check.
+- [x] Accessibility pass, first round: headings, labels, live regions.
+- [x] Accessibility pass, second round (9 Dec): label and tap size scan, 200% font, dark mode contrast. Still to do: a spoken TalkBack walk-through by a person.
 - [x] Tablet layout check: navigation rail plus list-detail two-pane.
 - [x] Real app icon (adaptive + themed).
 
@@ -200,8 +223,8 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [x] Taraweeh, Jumuah and Eid places with times, address, directions.
 - [x] Free carpools: offer, ask, accept or decline, cancel, remove, updates, badge.
 - [x] Liability research ([liability-research.md](liability-research.md)) and the first rules from it (free rides, one ride a day, licence and insurance confirmation).
-- [ ] Report a problem and block for rides; emergency card ("Call 911 first") in Safety.
-- [ ] 18+ rule at sign-up; minors only with a parent or guardian.
+- [x] Report a problem and block for rides; emergency card ("Call 911 first") in Safety (9 Dec).
+- [x] 18+ rule at sign-up; minors only with a parent or guardian (9 Dec).
 - [ ] Ask the user: run under a registered charity or a mosque's umbrella? (Needs a lawyer and an insurance broker, see the research.)
 - [ ] Firestore model for places, carpools and ride requests when the backend comes back (pickup point in its own private document, like the address).
 

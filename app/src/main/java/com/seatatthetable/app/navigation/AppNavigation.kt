@@ -49,6 +49,7 @@ import com.seatatthetable.app.R
 import com.seatatthetable.app.core.data.Role
 import com.seatatthetable.app.core.data.User
 import com.seatatthetable.app.core.reminders.DeepLinks
+import com.seatatthetable.app.core.ui.FitText
 import com.seatatthetable.app.core.ui.LocalSharedTransitionScope
 import com.seatatthetable.app.core.ui.LocalSnackbarHostState
 import com.seatatthetable.app.core.ui.ScreenTransitions
@@ -190,7 +191,7 @@ private fun MainShell(user: User, session: SessionViewModel) {
                             Icon(painterResource(if (selected) tab.selectedIcon else tab.icon), contentDescription = null)
                         }
                     },
-                    label = { Text(tab.label(user)) },
+                    label = { FitText(tab.label(user)) },
                 )
             }
         },

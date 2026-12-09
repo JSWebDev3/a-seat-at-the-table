@@ -86,6 +86,7 @@ import com.seatatthetable.app.core.data.RequestStatus
 import com.seatatthetable.app.core.data.Role
 import com.seatatthetable.app.core.data.Seat
 import com.seatatthetable.app.core.data.SeatRequest
+import com.seatatthetable.app.core.ui.FitText
 import com.seatatthetable.app.core.ui.ReportDialog
 import com.seatatthetable.app.core.ui.AppScaffold
 import com.seatatthetable.app.core.ui.Banner
@@ -270,7 +271,7 @@ private fun ListMapToggle(showMap: Boolean, onChange: (Boolean) -> Unit) {
         ) {
             Icon(painterResource(R.drawable.ic_list), null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-            Text("List")
+            FitText("List")
         }
         ToggleButton(
             checked = showMap,
@@ -282,7 +283,7 @@ private fun ListMapToggle(showMap: Boolean, onChange: (Boolean) -> Unit) {
         ) {
             Icon(painterResource(R.drawable.ic_map), null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-            Text("Map")
+            FitText("Map")
         }
     }
 }

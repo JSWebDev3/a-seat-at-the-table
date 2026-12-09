@@ -24,6 +24,14 @@ Built for the Ramadan non-profit competition, **Social Good** track. The researc
 |---|---|---|---|
 | ![](docs/screenshots/33-prayers-taraweeh.png) | ![](docs/screenshots/35-driver-request.png) | ![](docs/screenshots/37-rider-accepted.png) | ![](docs/screenshots/38-ask-ride-dialog.png) |
 
+| Report or block on a ride | Block, said plainly | Safety: call 911 first | Sign-up: 18 or older |
+|---|---|---|---|
+| ![](docs/screenshots/40-ride-menu.png) | ![](docs/screenshots/42-block-confirm.png) | ![](docs/screenshots/45-safety-emergency.png) | ![](docs/screenshots/47-signup-18plus.png) |
+
+| Large font (200%) | Large font: report dialog | Dark mode | Dark mode: Safety |
+|---|---|---|---|
+| ![](docs/screenshots/51-bigfont-prayers.png) | ![](docs/screenshots/54-bigfont-report-dialog.png) | ![](docs/screenshots/55-dark-place.png) | ![](docs/screenshots/56-dark-safety.png) |
+
 Tablet: list and detail side by side.
 
 ![](docs/screenshots/30-tablet-list-detail.png)
@@ -40,6 +48,9 @@ Tablet: list and detail side by side.
 8. Hosts can **edit or remove** a seat; guests who asked are told. Mosque admins see **reports** and can remove an iftar.
 9. **Map view:** one pin per area with the number of open iftars, inside a soft circle. Never an exact address.
 10. **Prayers and rides:** Taraweeh, Jumuah and Eid places near you, with **free carpools** from mosque-approved drivers. The pickup point is shared only after the driver accepts. One ride per driver per day, and drivers confirm a valid licence and insurance.
+11. **Report and block on rides:** riders can report the driver, and drivers can report a rider. Reports go to the mosque teams, who can remove the ride. **Block** works both ways: you stop seeing each other's iftars and rides, and open requests between you are closed. Unblock any time in Profile.
+12. **Adults only:** accounts are for people 18 or older. Children come along with a parent or guardian. The Safety screen starts with **"In an emergency, call 911 first"**.
+13. **Accessible:** every button has a label for TalkBack, tap targets are big enough, labels stay whole at 200% font size, and every colour pair passes WCAG AA contrast in light and dark mode (checked with `tools/a11y_scan.py` and `tools/contrast_check.py`).
 
 ## Try it (demo accounts)
 
@@ -47,10 +58,10 @@ The sign-in screen has four one-tap demo accounts:
 
 | Account | What to try |
 |---|---|
-| Aisha (guest) | Browse seats, filter, send a request, see the address once accepted. My requests: say thank you for yesterday's iftar |
+| Aisha (guest) | Browse seats, filter, send a request, see the address once accepted. My requests: say thank you for yesterday's iftar. Prayers: report or block a driver from the three-dot menu on a ride |
 | The Rahman family (approved host) | See requests, accept or decline, offer new seats. Prayers: accept Omar's ride request, offer a ride |
 | The Ali family (host waiting for approval) | See the "waiting for approval" banner |
-| Imam Yusuf (mosque admin) | Profile > Host approvals: approve the Ali family. Profile > Reports: handle a report |
+| Imam Yusuf (mosque admin) | Profile > Host approvals: approve the Ali family. Profile > Reports: handle iftar and ride reports |
 
 You can also type any new email to create your own guest or host profile.
 
@@ -72,7 +83,7 @@ Latest stable versions as of 7 Dec 2026, all in [gradle/libs.versions.toml](grad
 | Text input | State-based `TextFieldState` text fields |
 | Other | Splash screen API, edge to edge, dynamic colour ready (off by default to keep the brand colours) |
 | Build | AGP 9.5, Gradle 9.9, version catalog, single build (no flavors, no environment picker) |
-| Tests | JUnit, kotlinx-coroutines-test, Turbine |
+| Tests | JUnit, kotlinx-coroutines-test, Turbine (50 unit tests). Accessibility scan and WCAG contrast check scripts in `tools/` |
 
 ### Project layout
 
@@ -117,7 +128,7 @@ $env:TEMP="C:\gtmp"; $env:TMP="C:\gtmp"; $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixd
 Full status, build gotchas and the day by day task list are in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 - Add the Google Maps key so the map view shows the real map (built and waiting for the key)
-- Report and block for rides, 18+ rule, and the legal and insurance steps in [docs/liability-research.md](docs/liability-research.md)
+- The legal and insurance steps in [docs/liability-research.md](docs/liability-research.md) (report, block and the 18+ rule are built)
 - Real backend (for example Firebase Auth and Firestore) behind `AppRepository` (on hold for now)
 - Launch partner: one real mosque or student group to seed real seats
 - Signed release APK and a 60-second demo video
