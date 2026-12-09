@@ -86,6 +86,7 @@ import com.seatatthetable.app.core.data.RequestStatus
 import com.seatatthetable.app.core.data.Role
 import com.seatatthetable.app.core.data.Seat
 import com.seatatthetable.app.core.data.SeatRequest
+import com.seatatthetable.app.core.ui.ReportDialog
 import com.seatatthetable.app.core.ui.AppScaffold
 import com.seatatthetable.app.core.ui.Banner
 import com.seatatthetable.app.core.ui.BusyButton
@@ -550,31 +551,6 @@ fun MyRequestCard(request: SeatRequest, onCancel: () -> Unit, busy: Boolean = fa
             }
         }
     }
-}
-
-@Composable
-private fun ReportDialog(onDismiss: () -> Unit, onSend: (String) -> Unit) {
-    val reason = rememberTextFieldState()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(painterResource(R.drawable.ic_flag), null) },
-        title = { Text("Report a problem") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tell the mosque team what happened. They will follow up.")
-                OutlinedTextField(
-                    state = reason,
-                    label = { Text("What happened?") },
-                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSend(reason.text.toString()) }, enabled = reason.text.isNotBlank()) { Text("Send") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 // ---------------------------------------------------------------------------------------------

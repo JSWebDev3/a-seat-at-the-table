@@ -76,6 +76,9 @@ import com.seatatthetable.app.core.data.PrayerKind
 import com.seatatthetable.app.core.data.PrayerPlace
 import com.seatatthetable.app.core.data.RequestStatus
 import com.seatatthetable.app.core.data.RideRequest
+import com.seatatthetable.app.core.ui.BlockDialog
+import com.seatatthetable.app.core.ui.PersonMenu
+import com.seatatthetable.app.core.ui.ReportDialog
 import com.seatatthetable.app.core.ui.AppScaffold
 import com.seatatthetable.app.core.ui.Banner
 import com.seatatthetable.app.core.ui.BusyButton
@@ -271,6 +274,8 @@ fun PlaceDetailRoute(placeId: String, onBack: () -> Unit, onOfferRide: (String) 
     val haptic = LocalHapticFeedback.current
     var askFor by remember { mutableStateOf<Carpool?>(null) }
     var confirmRemove by remember { mutableStateOf<Carpool?>(null) }
+    var reportAbout by remember { mutableStateOf<PersonOnRide?>(null) }
+    var blockWho by remember { mutableStateOf<PersonOnRide?>(null) }
 
     AppScaffold(
         title = place?.name ?: "Prayer",
@@ -361,6 +366,8 @@ fun PlaceDetailRoute(placeId: String, onBack: () -> Unit, onOfferRide: (String) 
                     onCancel = { vm.cancel(it) },
                     onAnswer = { id, accept -> vm.answer(id, accept) { haptic.performHapticFeedback(HapticFeedbackType.Confirm) } },
                     onRemove = { confirmRemove = ride.carpool },
+                    onReport = { reportAbout = it },
+                    onBlock = { blockWho = it },
                 )
             }
             if (!s.canOffer && s.user != null) {
@@ -389,6 +396,17 @@ fun PlaceDetailRoute(placeId: String, onBack: () -> Unit, onOfferRide: (String) 
             },
         )
     }
+    reportAbout?.let { who ->
+        ReportDialog(
+            title = "Report ${who.name}",
+            body = "Tell the mosque team what happened on this ride. They will follow up.",
+            onDismiss = { reportAbout = null },
+            onSend = { vm.report(who.carpoolId, who.userId, it); reportAbout = null },
+        )
+    }
+    blockWho?.let { who ->
+        BlockDialog(who.name, onDismiss = { blockWho = null }, onBlock = { vm.block(who.userId, who.name); blockWho = null })
+    }
     confirmRemove?.let { carpool ->
         AlertDialog(
             onDismissRequest = { confirmRemove = null },
@@ -401,6 +419,9 @@ fun PlaceDetailRoute(placeId: String, onBack: () -> Unit, onOfferRide: (String) 
     }
 }
 
+/** Someone on a ride that the signed-in person can report or block. */
+private data class PersonOnRide(val carpoolId: String, val userId: String, val name: String)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RideCard(
@@ -411,6 +432,8 @@ private fun RideCard(
     onCancel: (String) -> Unit,
     onAnswer: (String, Boolean) -> Unit,
     onRemove: () -> Unit,
+    onReport: (PersonOnRide) -> Unit,
+    onBlock: (PersonOnRide) -> Unit,
 ) {
     val carpool = ride.carpool
     val c = MaterialTheme.colorScheme
@@ -429,6 +452,10 @@ private fun RideCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = c.onSurfaceVariant,
                     )
+                }
+                if (!isDriver) {
+                    val driver = PersonOnRide(carpool.id, carpool.driverId, carpool.driverName)
+                    PersonMenu(carpool.driverName, onReport = { onReport(driver) }, onBlock = { onBlock(driver) })
                 }
             }
             IconLine(R.drawable.ic_location_on, "From ${carpool.fromArea}")
@@ -465,7 +492,14 @@ private fun RideCard(
                         Text("No one has asked yet.", color = c.onSurfaceVariant)
                     }
                     ride.driverRequests.forEach { r ->
-                        DriverRequestRow(r, busy = busy == RideBusy.Answer(r.id), onAnswer = onAnswer)
+                        val rider = PersonOnRide(carpool.id, r.riderId, r.riderName)
+                        DriverRequestRow(
+                            r,
+                            busy = busy == RideBusy.Answer(r.id),
+                            onAnswer = onAnswer,
+                            onReport = { onReport(rider) },
+                            onBlock = { onBlock(rider) },
+                        )
                     }
                     TextButton(onClick = onRemove, enabled = busy != RideBusy.Remove(carpool.id)) {
                         Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(18.dp))
@@ -497,11 +531,18 @@ private fun RideCard(
 }
 
 @Composable
-private fun DriverRequestRow(r: RideRequest, busy: Boolean, onAnswer: (String, Boolean) -> Unit) {
+private fun DriverRequestRow(
+    r: RideRequest,
+    busy: Boolean,
+    onAnswer: (String, Boolean) -> Unit,
+    onReport: () -> Unit,
+    onBlock: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${r.riderName}, ${r.seats} ${seatsWord(r.seats)}", Modifier.weight(1f), fontWeight = FontWeight.Medium)
             AnimatedContent(r.status, label = "request status") { StatusPill(it, forRide = true) }
+            PersonMenu(r.riderName, onReport = onReport, onBlock = onBlock)
         }
         if (r.message.isNotBlank()) {
             Text("\"${r.message}\"", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

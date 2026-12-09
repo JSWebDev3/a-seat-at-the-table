@@ -105,6 +105,8 @@ data class OnboardingUiState(
     val area: String? = null,
     val hostType: HostType? = null,
     val mosqueId: String? = null,
+    /** The person confirms they are 18 or older. Required. */
+    val isAdult: Boolean = false,
 ) {
     val areas: List<String> get() = mosques.map { it.area }.distinct()
 }
@@ -127,9 +129,10 @@ class OnboardingViewModel @Inject constructor(
     fun setArea(area: String) = choices.update { it.copy(area = area) }
     fun setHostType(type: HostType) = choices.update { it.copy(hostType = type) }
     fun setMosque(id: String) = choices.update { it.copy(mosqueId = id) }
+    fun setAdult(v: Boolean) = choices.update { it.copy(isAdult = v) }
 
     fun canSubmit(s: OnboardingUiState): Boolean =
-        name.text.isNotBlank() && s.role != null && s.area != null &&
+        name.text.isNotBlank() && s.role != null && s.area != null && s.isAdult &&
             (s.role == Role.GUEST || (s.hostType != null && s.mosqueId != null))
 
     fun submit() {
@@ -137,7 +140,7 @@ class OnboardingViewModel @Inject constructor(
         val role = s.role ?: return
         val area = s.area ?: return
         viewModelScope.launch {
-            repo.createProfile(name.text.toString(), s.email, role, area, s.mosqueId, s.hostType)
+            repo.createProfile(name.text.toString(), s.email, role, area, s.mosqueId, s.hostType, s.isAdult)
                 .reportTo(
                     messenger,
                     if (role == Role.HOST) "Profile created. Your mosque will review it." else "Welcome!",

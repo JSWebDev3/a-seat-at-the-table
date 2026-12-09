@@ -72,6 +72,22 @@ data class RideRequest(
     val isActive: Boolean get() = status == RequestStatus.PENDING || status == RequestStatus.ACCEPTED
 }
 
+/**
+ * A problem with a ride. [aboutUserId] is the driver (when a rider reports) or a rider (when the driver reports).
+ * Goes to the team of the place's mosque and of the driver's mosque.
+ */
+data class RideReport(
+    val id: String,
+    val carpoolId: String,
+    val aboutUserId: String,
+    val aboutName: String,
+    val reporterId: String,
+    val reporterName: String,
+    val reason: String,
+    val createdAt: LocalDateTime,
+    val resolved: Boolean = false,
+)
+
 /** What a driver fills in to offer a ride. */
 data class RideDraft(
     val placeId: String,
@@ -92,6 +108,7 @@ interface CommunityRepository {
     val places: StateFlow<List<PrayerPlace>>
     val carpools: StateFlow<List<Carpool>>
     val rideRequests: StateFlow<List<RideRequest>>
+    val rideReports: StateFlow<List<RideReport>>
 
     suspend fun offerRide(draft: RideDraft): Result<Carpool>
     /** The driver, or the admin of the place's mosque, can remove a ride. Riders who asked are told. */
@@ -99,7 +116,21 @@ interface CommunityRepository {
     suspend fun requestRide(carpoolId: String, seats: Int, message: String): Result<RideRequest>
     suspend fun answerRide(requestId: String, accept: Boolean): Result<Unit>
     suspend fun cancelRide(requestId: String): Result<Unit>
+
+    /** A rider reports the driver, or the driver reports one of their riders. */
+    suspend fun reportRide(carpoolId: String, aboutUserId: String, reason: String): Result<Unit>
+    suspend fun resolveRideReport(reportId: String): Result<Unit>
+
+    /** Blocks a person everywhere (see [AppRepository.blockUser]) and closes open ride requests between the two. */
+    suspend fun blockUser(userId: String): Result<Unit>
 }
+
+/**
+ * The mosque team that looks after a ride: the team of the place's mosque, or of the mosque that approved the driver.
+ */
+fun canManageRide(user: User?, place: PrayerPlace, driver: User?): Boolean =
+    user != null && user.isMosqueAdmin && user.mosqueId != null &&
+        (user.mosqueId == place.mosqueId || user.mosqueId == driver?.mosqueId)
 
 /** Drivers are checked the same way as hosts: an approved host, or a mosque admin. */
 fun canOfferRides(user: User?): Boolean = user != null && (user.canPostSeats || user.isMosqueAdmin)
@@ -124,7 +155,19 @@ fun rideDays(place: PrayerPlace, today: LocalDate): List<LocalDate> = when (plac
     PrayerKind.EID -> listOfNotNull(place.eidDate?.takeIf { !it.isBefore(today) })
 }
 
-/** Rides still worth showing: not removed and not left yet, soonest first. */
-fun upcomingRides(carpools: List<Carpool>, placeId: String, now: LocalDateTime): List<Carpool> =
-    carpools.filter { it.placeId == placeId && !it.removed && it.leavesAt.isAfter(now) }
+/**
+ * Rides still worth showing: not removed and not left yet, soonest first.
+ * [hiddenDrivers] are people the viewer blocked or who blocked the viewer.
+ */
+fun upcomingRides(
+    carpools: List<Carpool>,
+    placeId: String,
+    now: LocalDateTime,
+    hiddenDrivers: Set<String> = emptySet(),
+): List<Carpool> =
+    carpools.filter { it.placeId == placeId && !it.removed && it.leavesAt.isAfter(now) && it.driverId !in hiddenDrivers }
         .sortedBy { it.leavesAt }
+
+/** Everyone [viewer] should not see: people they blocked and people who blocked them. */
+fun hiddenFor(viewer: User?, users: List<User>): Set<String> =
+    if (viewer == null) emptySet() else users.filter { blockedBetween(viewer, it) }.map { it.id }.toSet()

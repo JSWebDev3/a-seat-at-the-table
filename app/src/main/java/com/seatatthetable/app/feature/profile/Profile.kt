@@ -23,9 +23,13 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,6 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.seatatthetable.app.R
 import com.seatatthetable.app.core.data.AppRepository
+import com.seatatthetable.app.core.data.CommunityRepository
+import com.seatatthetable.app.core.data.canManageRide
+import com.seatatthetable.app.core.ui.EmergencyCard
 import com.seatatthetable.app.core.data.Approval
 import com.seatatthetable.app.core.data.Mosque
 import com.seatatthetable.app.core.data.Role
@@ -69,12 +76,15 @@ data class ProfileUiState(
     val reviewedHosts: List<User> = emptyList(),
     val openReports: Int = 0,
     val remindersOn: Boolean = true,
+    /** People this user blocked. */
+    val blocked: List<User> = emptyList(),
 )
 
 /** Shared by the Profile and Approvals screens. */
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val repo: AppRepository,
+    private val community: CommunityRepository,
     private val messenger: Messenger,
     private val reminderSettings: ReminderSettings,
     private val reminders: ReminderScheduler,
@@ -87,16 +97,26 @@ class ProfileViewModel @Inject constructor(
                 mosque = mosques.firstOrNull { it.id == user?.mosqueId },
                 pendingHosts = if (user?.isMosqueAdmin == true) hosts.filter { it.approval == Approval.PENDING } else emptyList(),
                 reviewedHosts = if (user?.isMosqueAdmin == true) hosts.filter { it.approval != Approval.PENDING } else emptyList(),
+                blocked = users.filter { user != null && it.id in user.blockedIds }.sortedBy { it.name },
             )
         }
 
+    /** Open ride reports this admin looks after. */
+    private val openRideReports =
+        combine(repo.currentUser, repo.users, community.rideReports, community.carpools, community.places) { user, users, reports, carpools, places ->
+            if (user?.isMosqueAdmin != true) return@combine 0
+            reports.count { r ->
+                val carpool = carpools.firstOrNull { it.id == r.carpoolId } ?: return@count false
+                val place = places.firstOrNull { it.id == carpool.placeId } ?: return@count false
+                !r.resolved && canManageRide(user, place, users.firstOrNull { it.id == carpool.driverId })
+            }
+        }
+
     val state: StateFlow<ProfileUiState> =
-        combine(base, repo.reports, repo.seats, reminderSettings.enabled) { s, reports, seats, on ->
+        combine(base, repo.reports, repo.seats, reminderSettings.enabled, openRideReports) { s, reports, seats, on, rideOpen ->
             val mosqueSeats = seats.filter { it.mosqueId == s.user?.mosqueId }.map { it.id }.toSet()
-            s.copy(
-                openReports = if (s.user?.isMosqueAdmin == true) reports.count { !it.resolved && it.seatId in mosqueSeats } else 0,
-                remindersOn = on,
-            )
+            val seatOpen = if (s.user?.isMosqueAdmin == true) reports.count { !it.resolved && it.seatId in mosqueSeats } else 0
+            s.copy(openReports = seatOpen + rideOpen, remindersOn = on)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())
 
     fun setReminders(on: Boolean) = reminderSettings.setEnabled(on)
@@ -110,6 +130,10 @@ class ProfileViewModel @Inject constructor(
     fun setApproval(hostId: String, approval: Approval) = viewModelScope.launch {
         repo.setApproval(hostId, approval)
             .reportTo(messenger, if (approval == Approval.APPROVED) "Host approved." else "Host not approved.")
+    }
+
+    fun unblock(user: User) = viewModelScope.launch {
+        repo.unblockUser(user.id).reportTo(messenger, "${user.name} is unblocked.")
     }
 
     fun signOut() = repo.signOut()
@@ -126,6 +150,7 @@ fun ProfileRoute(
     val s by vm.state.collectAsStateWithLifecycle()
     val user = s.user ?: return
     val c = MaterialTheme.colorScheme
+    var showBlocked by remember { mutableStateOf(false) }
 
     AppScaffold(title = "Profile") { padding ->
         Column(
@@ -195,11 +220,39 @@ fun ProfileRoute(
                         )
                     }
                     MenuRow(R.drawable.ic_shield, "Safety and guidelines", "How we keep guests and hosts safe", onSafety)
+                    if (s.blocked.isNotEmpty()) {
+                        MenuRow(R.drawable.ic_block, "Blocked people", "${s.blocked.size} blocked", { showBlocked = true })
+                    }
                     MenuRow(R.drawable.ic_logout, "Sign out", null, vm::signOut)
                 }
             }
         }
     }
+    if (showBlocked) {
+        BlockedDialog(s.blocked, onUnblock = vm::unblock, onDismiss = { showBlocked = false })
+    }
+}
+
+@Composable
+private fun BlockedDialog(blocked: List<User>, onUnblock: (User) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(painterResource(R.drawable.ic_block), null) },
+        title = { Text("Blocked people") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("You don't see their iftars or rides, and they can't ask for yours.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (blocked.isEmpty()) Text("Nobody is blocked.")
+                blocked.forEach { u ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(u.name, Modifier.weight(1f))
+                        TextButton(onClick = { onUnblock(u) }) { Text("Unblock") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -303,6 +356,11 @@ fun ApprovalsRoute(onBack: () -> Unit, vm: ProfileViewModel = hiltViewModel()) {
 
 @Composable
 fun SafetyRoute(onBack: () -> Unit) {
+    val everyone = listOf(
+        "Everyone with an account is 18 or older. Children come with a parent or guardian.",
+        "Block anyone you don't want to see again. Use the three-dot menu on their ride or request.",
+        "Reports go to the partner mosque team. They can remove an iftar, a ride, or a person from the app.",
+    )
     val guests = listOf(
         "For your first visit, choose a mosque iftar (turn on \"Mosque iftars only\").",
         "The exact address is only shown after the host accepts you.",
@@ -315,7 +373,14 @@ fun SafetyRoute(onBack: () -> Unit) {
         "Write clear notes: food, kids, pets, stairs, parking.",
         "Never ask guests for money.",
     )
-    AppScaffold(title = "Safety", subtitle = "For guests and hosts", onBack = onBack) { padding ->
+    val rides = listOf(
+        "Rides are always free. Never pay or take money, not even for gas.",
+        "Drivers confirm they have a valid licence and car insurance.",
+        "Meet at a public pickup point, not at home, until you know each other.",
+        "Tell a friend the driver's name, the car and when you will be back.",
+        "Sisters can choose sisters-only rides.",
+    )
+    AppScaffold(title = "Safety", subtitle = "For guests, hosts and drivers", onBack = onBack) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -324,9 +389,11 @@ fun SafetyRoute(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            EmergencyCard()
+            GuideSection("For everyone", everyone)
             GuideSection("For guests", guests)
             GuideSection("For hosts", hosts)
-            GuideSection("Reports", listOf("Reports go to the partner mosque team. They can remove a host or guest from the app."))
+            GuideSection("For rides", rides)
         }
     }
 }

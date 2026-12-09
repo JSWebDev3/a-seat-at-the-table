@@ -152,4 +152,56 @@ class FakeCommunityRepositoryTest {
         assertEquals(listOf(eid.eidDate), rideDays(eid, today))
         assertTrue(rideDays(eid, eid.eidDate!!.plusDays(1)).isEmpty())
     }
+
+    @Test
+    fun `rider reports the driver and the mosque team can close it`() = runTest {
+        app.signInAs("u-omar")
+        repo.reportRide("c1", "u-rahman", "Drove too fast.").getOrThrow()
+        val report = repo.rideReports.value.single()
+        assertEquals("The Rahman family", report.aboutName)
+        assertTrue(notices("u-admin").any { it.kind == NoticeKind.REPORT && it.placeId == "p-t1" })
+
+        assertTrue(repo.resolveRideReport(report.id).isFailure) // a guest can't close it
+        app.signInAs("u-admin")
+        repo.resolveRideReport(report.id).getOrThrow()
+        assertTrue(repo.rideReports.value.single().resolved)
+    }
+
+    @Test
+    fun `only the driver can report a rider, and only one who asked`() = runTest {
+        app.signInAs("u-aisha")
+        assertTrue(repo.reportRide("c1", "u-omar", "Rude.").isFailure)
+        app.signInAs("u-rahman")
+        assertTrue(repo.reportRide("c1", "u-aisha", "Never asked.").isFailure)
+        assertTrue(repo.reportRide("c1", "u-omar", "Did not show up.").isSuccess)
+        assertTrue(repo.reportRide("c1", "u-omar", "   ").isFailure)
+    }
+
+    @Test
+    fun `the team of the driver's mosque can remove a ride to another mosque`() = runTest {
+        app.signInAs("u-rahman") // approved by Al-Noor (m1)
+        val ride = repo.offerRide(draft("p-t2", date = today.plusDays(1))).getOrThrow() // Eastgate (m2)
+        app.signInAs("u-admin") // Al-Noor admin
+        assertTrue(repo.removeRide(ride.id).isSuccess)
+    }
+
+    @Test
+    fun `blocking hides the driver and closes open ride requests`() = runTest {
+        app.signInAs("u-rahman")
+        repo.blockUser("u-omar").getOrThrow()
+        assertEquals(RequestStatus.DECLINED, repo.rideRequests.value.first { it.id == "rr1" }.status)
+
+        app.signInAs("u-omar")
+        assertTrue(repo.requestRide("c1", 1, "").isFailure)
+        val hidden = hiddenFor(app.currentUser.value, app.users.value)
+        assertTrue(upcomingRides(repo.carpools.value, "p-t1", now, hidden).none { it.id == "c1" })
+    }
+
+    @Test
+    fun `blocking a driver gives back an accepted seat`() = runTest {
+        app.signInAs("u-aisha") // accepted on c2 (3 of 4 left)
+        repo.blockUser("u-msa").getOrThrow()
+        assertEquals(RequestStatus.CANCELLED, repo.rideRequests.value.first { it.id == "rr2" }.status)
+        assertEquals(4, ride("c2").seatsLeft)
+    }
 }

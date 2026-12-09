@@ -15,6 +15,7 @@ data class SeatFilters(
 fun visibleSeats(seats: List<Seat>, user: User, filters: SeatFilters, today: LocalDate): List<Seat> =
     seats.asSequence()
         .filter { !it.removed && !it.date.isBefore(today) }
+        .filter { it.hostId !in user.blockedIds }
         .filter {
             when (filters.day) {
                 DayFilter.ALL -> true

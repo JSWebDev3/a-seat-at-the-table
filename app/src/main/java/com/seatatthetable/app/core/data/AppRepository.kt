@@ -26,11 +26,20 @@ interface AppRepository {
         area: String,
         mosqueId: String?,
         hostType: HostType?,
+        /** Accounts are for adults only. Children come along with a parent or guardian. */
+        isAdult: Boolean,
     ): Result<User>
     fun signOut()
 
     suspend fun setMosqueIftarOnly(enabled: Boolean): Result<Unit>
     suspend fun setApproval(hostId: String, approval: Approval): Result<Unit>
+
+    /**
+     * Blocks another person. Open iftar requests between the two are closed. Carpools are handled by
+     * [CommunityRepository.blockUser], which calls this.
+     */
+    suspend fun blockUser(userId: String): Result<Unit>
+    suspend fun unblockUser(userId: String): Result<Unit>
 
     suspend fun postSeat(draft: SeatDraft): Result<Seat>
     suspend fun updateSeat(seatId: String, draft: SeatDraft): Result<Seat>

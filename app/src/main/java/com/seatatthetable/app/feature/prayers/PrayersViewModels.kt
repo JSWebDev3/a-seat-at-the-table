@@ -17,6 +17,7 @@ import com.seatatthetable.app.core.data.RideRequest
 import com.seatatthetable.app.core.data.User
 import com.seatatthetable.app.core.data.canOfferRides
 import com.seatatthetable.app.core.data.canSeePickup
+import com.seatatthetable.app.core.data.hiddenFor
 import com.seatatthetable.app.core.data.rideDays
 import com.seatatthetable.app.core.data.upcomingRides
 import com.seatatthetable.app.core.ui.Messenger
@@ -58,11 +59,12 @@ class PrayersViewModel @Inject constructor(
     private val kind = MutableStateFlow(PrayerKind.TARAWEEH)
 
     val state: StateFlow<PrayersUiState> =
-        combine(app.currentUser, community.places, community.carpools, kind) { user, places, carpools, k ->
+        combine(app.currentUser, app.users, community.places, community.carpools, kind) { user, users, places, carpools, k ->
             val now = LocalDateTime.now()
+            val hidden = hiddenFor(user, users)
             val items = places.filter { it.kind == k && (it.eidDate == null || !it.eidDate.isBefore(now.toLocalDate())) }
                 .map { place ->
-                    val rides = upcomingRides(carpools, place.id, now)
+                    val rides = upcomingRides(carpools, place.id, now, hidden)
                     PlaceItem(place, rides.size, rides.sumOf { it.seatsLeft })
                 }
                 // Places in the person's own area first.
@@ -119,10 +121,13 @@ class PlaceDetailViewModel @AssistedInject constructor(
 
     private val busy = MutableStateFlow<RideBusy?>(null)
 
+    /** The signed-in person and everyone hidden from them by a block. */
+    private val viewer = combine(app.currentUser, app.users) { user, users -> user to hiddenFor(user, users) }
+
     val state: StateFlow<PlaceDetailUiState> =
-        combine(app.currentUser, community.places, community.carpools, community.rideRequests, busy) { user, places, carpools, requests, b ->
-            val rides = upcomingRides(carpools, placeId, LocalDateTime.now()).map { c ->
-                val forRide = requests.filter { it.carpoolId == c.id }
+        combine(viewer, community.places, community.carpools, community.rideRequests, busy) { (user, hidden), places, carpools, requests, b ->
+            val rides = upcomingRides(carpools, placeId, LocalDateTime.now(), hidden).map { c ->
+                val forRide = requests.filter { it.carpoolId == c.id && it.riderId !in hidden }
                 RideItem(
                     carpool = c,
                     showPickup = canSeePickup(user, c, requests),
@@ -161,6 +166,14 @@ class PlaceDetailViewModel @AssistedInject constructor(
 
     fun remove(carpoolId: String) = run(RideBusy.Remove(carpoolId)) {
         community.removeRide(carpoolId).reportTo(messenger, "Ride removed. Riders who asked have been told.")
+    }
+
+    fun report(carpoolId: String, aboutUserId: String, reason: String) = viewModelScope.launch {
+        community.reportRide(carpoolId, aboutUserId, reason).reportTo(messenger, "Thank you. The mosque team will look at this.")
+    }
+
+    fun block(userId: String, name: String) = viewModelScope.launch {
+        community.blockUser(userId).reportTo(messenger, "$name is blocked.")
     }
 }
 

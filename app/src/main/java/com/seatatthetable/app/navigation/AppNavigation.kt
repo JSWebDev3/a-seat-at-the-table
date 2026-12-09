@@ -252,7 +252,7 @@ private fun MainShell(user: User, session: SessionViewModel) {
                             )
                         }
                         entry<ReportsKey>(metadata = placeholder) {
-                            ReportsRoute(onBack = ::back, onOpenSeat = { navigate(SeatDetailKey(it)) })
+                            ReportsRoute(onBack = ::back, onOpenSeat = { navigate(SeatDetailKey(it)) }, onOpenPlace = { navigate(PrayerPlaceKey(it)) })
                         }
                         entry<SeatDetailKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                             SeatDetailRoute(

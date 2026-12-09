@@ -28,10 +28,12 @@ class FakeCommunityRepository(
     private val _places = MutableStateFlow<List<PrayerPlace>>(emptyList())
     private val _carpools = MutableStateFlow<List<Carpool>>(emptyList())
     private val _rideRequests = MutableStateFlow<List<RideRequest>>(emptyList())
+    private val _rideReports = MutableStateFlow<List<RideReport>>(emptyList())
 
     override val places: StateFlow<List<PrayerPlace>> = _places.asStateFlow()
     override val carpools: StateFlow<List<Carpool>> = _carpools.asStateFlow()
     override val rideRequests: StateFlow<List<RideRequest>> = _rideRequests.asStateFlow()
+    override val rideReports: StateFlow<List<RideReport>> = _rideReports.asStateFlow()
 
     init {
         if (seed) seedDemoData()
@@ -80,8 +82,7 @@ class FakeCommunityRepository(
         val me = requireSignedIn()
         val carpool = findCarpool(carpoolId)
         val place = findPlace(carpool.placeId)
-        val isAdmin = me.isMosqueAdmin && place.mosqueId != null && me.mosqueId == place.mosqueId
-        check(carpool.driverId == me.id || isAdmin) { "Only the driver or the mosque team can remove this ride." }
+        check(carpool.driverId == me.id || canManageRide(me, place, user(carpool.driverId))) { "Only the driver or the mosque team can remove this ride." }
         check(!carpool.removed) { "This ride was already removed." }
         replaceCarpool(carpool.copy(removed = true))
         activeRequests(carpool.id).forEach { r ->
@@ -101,6 +102,7 @@ class FakeCommunityRepository(
         check(carpool.driverId != me.id) { "This is your own ride." }
         check(!carpool.removed) { "This ride was cancelled." }
         check(carpool.leavesAt.isAfter(clock())) { "This ride has already left." }
+        check(!blockedBetween(me, user(carpool.driverId))) { "This ride is not available." }
         require(seats in 1..MAX_RIDE_PARTY) { "You can ask for 1 to $MAX_RIDE_PARTY seats." }
         check(seats <= carpool.seatsLeft) {
             if (carpool.seatsLeft == 0) "This ride is full." else "Only ${carpool.seatsLeft} seats are left."
@@ -164,6 +166,65 @@ class FakeCommunityRepository(
         )
     }
 
+    // ---------- Reports and blocking ----------
+
+    override suspend fun reportRide(carpoolId: String, aboutUserId: String, reason: String): Result<Unit> = act {
+        val me = requireSignedIn()
+        val carpool = findCarpool(carpoolId)
+        val place = findPlace(carpool.placeId)
+        require(aboutUserId != me.id) { "You can't report yourself." }
+        val aboutName = if (aboutUserId == carpool.driverId) {
+            carpool.driverName
+        } else {
+            // Only the driver can report a rider, and only one who asked for this ride.
+            check(carpool.driverId == me.id) { "You can report the driver of this ride." }
+            requireNotNull(_rideRequests.value.lastOrNull { it.carpoolId == carpoolId && it.riderId == aboutUserId }) {
+                "This person did not ask for your ride."
+            }.riderName
+        }
+        val text = reason.trim()
+        require(text.isNotEmpty()) { "Please tell us what happened." }
+        require(text.length <= MAX_NOTE) { "Please keep it under $MAX_NOTE characters." }
+        _rideReports.update { it + RideReport(newId(), carpoolId, aboutUserId, aboutName, me.id, me.name, text, clock()) }
+        val driver = user(carpool.driverId)
+        app.users.value.filter { canManageRide(it, place, driver) && it.id != me.id }.forEach {
+            app.addNotice(it.id, NoticeKind.REPORT, "New report about a ride to ${place.name}. Please take a look.", placeId = place.id)
+        }
+    }
+
+    override suspend fun resolveRideReport(reportId: String): Result<Unit> = act {
+        val me = requireSignedIn()
+        val report = requireNotNull(_rideReports.value.firstOrNull { it.id == reportId }) { "Report not found." }
+        val carpool = findCarpool(report.carpoolId)
+        check(canManageRide(me, findPlace(carpool.placeId), user(carpool.driverId))) { "Only the mosque team can close the report." }
+        _rideReports.update { list -> list.map { if (it.id == reportId) it.copy(resolved = true) else it } }
+    }
+
+    override suspend fun blockUser(userId: String): Result<Unit> {
+        val me = app.currentUser.value?.id ?: return Result.failure(IllegalStateException("Please sign in first."))
+        return app.blockUser(userId).mapCatching {
+            // Close open ride requests both ways. Nobody is told who blocked whom.
+            _rideRequests.value.filter { it.isActive }.forEach { r ->
+                val carpool = findCarpool(r.carpoolId)
+                if (setOf(carpool.driverId, r.riderId) != setOf(me, userId)) return@forEach
+                if (r.status == RequestStatus.ACCEPTED) {
+                    replaceCarpool(carpool.copy(seatsLeft = (carpool.seatsLeft + r.seats).coerceAtMost(carpool.totalSeats)))
+                }
+                if (carpool.driverId == me) {
+                    replaceRequest(r.copy(status = RequestStatus.DECLINED))
+                    val place = findPlace(carpool.placeId)
+                    app.addNotice(
+                        r.riderId, NoticeKind.RIDE_DECLINED,
+                        "${carpool.driverName} can't take you to ${place.name} ${day(carpool.date)}. Try another ride.",
+                        placeId = place.id,
+                    )
+                } else {
+                    replaceRequest(r.copy(status = RequestStatus.CANCELLED))
+                }
+            }
+        }
+    }
+
     // ---------- Helpers ----------
 
     private suspend fun <T> act(block: () -> T): Result<T> {
@@ -178,6 +239,7 @@ class FakeCommunityRepository(
             "Please sign in first."
         }
 
+    private fun user(id: String): User? = app.users.value.firstOrNull { it.id == id }
     private fun findPlace(id: String) = requireNotNull(_places.value.firstOrNull { it.id == id }) { "Place not found." }
     private fun findCarpool(id: String) = requireNotNull(_carpools.value.firstOrNull { it.id == id }) { "Ride not found." }
     private fun findRequest(id: String) = requireNotNull(_rideRequests.value.firstOrNull { it.id == id }) { "Request not found." }

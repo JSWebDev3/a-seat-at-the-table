@@ -44,6 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seatatthetable.app.R
 import com.seatatthetable.app.core.data.HostType
 import com.seatatthetable.app.core.data.Role
+import androidx.compose.ui.semantics.Role as SemanticsRole
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import com.seatatthetable.app.core.ui.GuestBadge
 import com.seatatthetable.app.core.ui.HostBadge
 import com.seatatthetable.app.core.ui.icon
@@ -204,6 +207,8 @@ fun OnboardingRoute(vm: OnboardingViewModel = hiltViewModel()) {
                 }
             }
 
+            AdultCheck(s.isAdult, vm::setAdult)
+
             Button(
                 onClick = vm::submit,
                 enabled = vm.canSubmit(s),
@@ -216,6 +221,30 @@ fun OnboardingRoute(vm: OnboardingViewModel = hiltViewModel()) {
                 TextButton(onClick = vm::back) { Text("Back to sign in") }
             }
         }
+    }
+}
+
+/** Accounts are for adults. Children join through a parent or guardian's account. */
+@Composable
+private fun AdultCheck(checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(value = checked, role = SemanticsRole.Checkbox, onValueChange = onChange)
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Checkbox(checked = checked, onCheckedChange = null)
+            Text("I am 18 or older", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        }
+        Text(
+            "Under 18? Please ask a parent or guardian to make the account. They can bring you along as part of their group.",
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant,
+        )
     }
 }
 

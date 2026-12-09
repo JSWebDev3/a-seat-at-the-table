@@ -37,9 +37,15 @@ data class User(
     val mosqueIftarOnly: Boolean = false,
     /** Demo stand-in for a mosque admin who approves hosts. */
     val isMosqueAdmin: Boolean = false,
+    /** People this user blocked. They don't see each other's iftars or rides and can't ask each other. */
+    val blockedIds: Set<String> = emptySet(),
 ) {
     val canPostSeats: Boolean get() = role == Role.HOST && approval == Approval.APPROVED
 }
+
+/** True if either person blocked the other. Blocking works both ways. */
+fun blockedBetween(a: User?, b: User?): Boolean =
+    a != null && b != null && (b.id in a.blockedIds || a.id in b.blockedIds)
 
 data class Seat(
     val id: String,

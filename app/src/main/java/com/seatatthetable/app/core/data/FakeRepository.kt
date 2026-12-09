@@ -73,7 +73,9 @@ class FakeRepository(
         area: String,
         mosqueId: String?,
         hostType: HostType?,
+        isAdult: Boolean,
     ): Result<User> = act {
+        require(isAdult) { "You must be 18 or older to make an account. A parent or guardian can bring you along." }
         require(name.isNotBlank()) { "Please enter your name." }
         require(area.isNotBlank()) { "Please choose your area." }
         require(_users.value.none { it.email.equals(email.trim(), ignoreCase = true) }) {
@@ -106,6 +108,34 @@ class FakeRepository(
     override suspend fun setMosqueIftarOnly(enabled: Boolean): Result<Unit> = act {
         val me = requireSignedIn()
         replaceUser(me.copy(mosqueIftarOnly = enabled))
+    }
+
+    override suspend fun blockUser(userId: String): Result<Unit> = act {
+        val me = requireSignedIn()
+        require(userId != me.id) { "You can't block yourself." }
+        val other = requireNotNull(_users.value.firstOrNull { it.id == userId }) { "Person not found." }
+        replaceUser(me.copy(blockedIds = me.blockedIds + userId))
+        // Close open requests both ways. Nobody is told who blocked whom.
+        _requests.value.filter { it.isActive }.forEach { r ->
+            val seat = findSeat(r.seatId)
+            val mineFromThem = seat.hostId == me.id && r.guestId == other.id
+            val theirsFromMe = seat.hostId == other.id && r.guestId == me.id
+            if (!mineFromThem && !theirsFromMe) return@forEach
+            if (r.status == RequestStatus.ACCEPTED) {
+                replaceSeat(seat.copy(seatsLeft = (seat.seatsLeft + r.partySize).coerceAtMost(seat.totalSeats)))
+            }
+            if (mineFromThem) {
+                replaceRequest(r.copy(status = RequestStatus.DECLINED))
+                notify(r.guestId, NoticeKind.DECLINED, seat.id, "${seat.hostName} can't host you this time. Try another iftar.")
+            } else {
+                replaceRequest(r.copy(status = RequestStatus.CANCELLED))
+            }
+        }
+    }
+
+    override suspend fun unblockUser(userId: String): Result<Unit> = act {
+        val me = requireSignedIn()
+        replaceUser(me.copy(blockedIds = me.blockedIds - userId))
     }
 
     override suspend fun setApproval(hostId: String, approval: Approval): Result<Unit> = act {
@@ -200,6 +230,7 @@ class FakeRepository(
         val seat = findSeat(seatId)
         check(!seat.removed) { "This iftar was removed." }
         check(seat.hostId != me.id) { "You can't request your own seat." }
+        check(!blockedBetween(me, _users.value.firstOrNull { it.id == seat.hostId })) { "This iftar is not available." }
         check(!seat.date.isBefore(today())) { "This iftar has already passed." }
         require(partySize in 1..MAX_PARTY) { "You can bring up to $MAX_PARTY people (including you)." }
         check(seat.seatsLeft >= partySize) { "Not enough seats left." }

@@ -30,7 +30,7 @@ class FakeRepositoryTest {
 
     @Test
     fun `new host starts pending and cannot post until approved`() = runTest {
-        val me = repo.createProfile("Kareem family", "kareem@demo.app", Role.HOST, "Downtown", "m1", HostType.FAMILY).getOrThrow()
+        val me = repo.createProfile("Kareem family", "kareem@demo.app", Role.HOST, "Downtown", "m1", HostType.FAMILY, isAdult = true).getOrThrow()
         assertEquals(Approval.PENDING, me.approval)
         assertTrue(repo.postSeat(draft()).isFailure)
 
@@ -43,7 +43,7 @@ class FakeRepositoryTest {
 
     @Test
     fun `new guest is approved right away`() = runTest {
-        val guest = repo.createProfile("Sam", "sam@demo.app", Role.GUEST, "Eastgate", null, null).getOrThrow()
+        val guest = repo.createProfile("Sam", "sam@demo.app", Role.GUEST, "Eastgate", null, null, isAdult = true).getOrThrow()
         assertEquals(Approval.APPROVED, guest.approval)
     }
 
@@ -223,5 +223,40 @@ class FakeRepositoryTest {
         repo.markNoticesRead().getOrThrow()
         assertTrue(repo.notices.value.filter { it.userId == "u-alnoor" }.all { it.read })
         assertTrue(repo.notices.value.any { it.userId == "u-aisha" && it.kind == NoticeKind.ACCEPTED && !it.read })
+    }
+
+    @Test
+    fun `accounts are for people 18 or older`() = runTest {
+        assertTrue(repo.createProfile("Young", "young@demo.app", Role.GUEST, "Downtown", null, null, isAdult = false).isFailure)
+        assertTrue(repo.users.value.none { it.email == "young@demo.app" })
+    }
+
+    @Test
+    fun `blocking closes open requests and stops new ones both ways`() = runTest {
+        repo.signInAs("u-rahman") // Omar has a pending request (r1) on s1
+        repo.blockUser("u-omar").getOrThrow()
+        assertEquals(RequestStatus.DECLINED, repo.requests.value.first { it.id == "r1" }.status)
+
+        repo.signInAs("u-omar") // Omar did not block, but Rahman did
+        assertTrue(repo.requestSeat("s1", 1, "").isFailure)
+        assertTrue(repo.requestSeat("s2", 1, "").isSuccess) // other hosts still fine
+    }
+
+    @Test
+    fun `blocked hosts are hidden from the list until unblocked`() = runTest {
+        repo.signInAs("u-aisha")
+        repo.blockUser("u-rahman").getOrThrow()
+        val me = repo.currentUser.value!!
+        assertTrue(visibleSeats(repo.seats.value, me, SeatFilters(), today).none { it.hostId == "u-rahman" })
+
+        repo.unblockUser("u-rahman").getOrThrow()
+        val after = repo.currentUser.value!!
+        assertTrue(visibleSeats(repo.seats.value, after, SeatFilters(), today).any { it.hostId == "u-rahman" })
+    }
+
+    @Test
+    fun `cannot block yourself`() = runTest {
+        repo.signInAs("u-aisha")
+        assertTrue(repo.blockUser("u-aisha").isFailure)
     }
 }
