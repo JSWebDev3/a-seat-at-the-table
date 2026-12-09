@@ -47,6 +47,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -410,8 +412,19 @@ fun HostRequestCard(
             }
             if (request.status == RequestStatus.PENDING) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = onAccept, enabled = !busy, shapes = ButtonDefaults.shapes()) { Text("Accept") }
-                    OutlinedButton(onClick = onDecline, enabled = !busy, shapes = ButtonDefaults.shapes()) { Text("Decline") }
+                    // Spoken names say whose request it is, since several can be on screen.
+                    Button(
+                        onClick = onAccept,
+                        enabled = !busy,
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.semantics { contentDescription = "Accept ${request.guestName}" },
+                    ) { Text("Accept") }
+                    OutlinedButton(
+                        onClick = onDecline,
+                        enabled = !busy,
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.semantics { contentDescription = "Decline ${request.guestName}" },
+                    ) { Text("Decline") }
                     if (busy) LoadingIndicator(Modifier.size(36.dp))
                 }
             }

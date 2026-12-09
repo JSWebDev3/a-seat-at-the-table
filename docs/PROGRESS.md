@@ -1,6 +1,6 @@
 # A Seat at the Table: Progress and Next Tasks
 
-**Last updated:** 9 December 2026, day 3 of 5 (latest work: ride safety and the accessibility checks)
+**Last updated:** 9 December 2026, day 3 of 5 (latest work: data saved on the phone, UI tests, release build)
 **Competition:** Ramadan non-profit competition, Social Good track. Application accepted. Day 1 = 7 Dec 2026, so the last build day is 11 Dec 2026.
 **Idea:** help people who are alone in Ramadan find an open iftar seat with an approved family, mosque or student group. Research: [../../ramadan-problem-research.md](../../ramadan-problem-research.md) (idea #1).
 
@@ -8,17 +8,18 @@
 
 ## Start here (next session)
 1. Open the **Medium_Phone_API_36.1** emulator from Android Studio's Device Manager. It opens straight on our app. Do not cold boot it or wipe it (see "Emulator" in section 2).
-2. Build and install: `.\gradlew testDebugUnitTest assembleDebug`, then `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
+2. Build and install: `.\gradlew testDebugUnitTest assembleDebug`, then `adb install -r app\build\outputs\apk\debug\app-debug.apk`. UI tests (emulator running): `.\gradlew connectedDebugAndroidTest`.
 3. Waiting on the user:
    - the **Google Maps API key** (promised for 9 Dec, steps in "Map view" in section 3)
    - **charity or mosque umbrella, insurance, lawyer:** people work, not code (see [liability-research.md](liability-research.md))
-   - **Firebase** (shelved) and the **signing key** for the release APK
+   - **Firebase** (shelved) and the **signing key** for the release APK (the build is ready for it: copy `keystore.properties.example` to `keystore.properties` and fill it in)
 4. Next build work, in order:
    - check the real map once the key is in
    - day 5 items in section 3
    - one TalkBack walk-through by a person with the phone (the automated checks are done, see "Accessibility checks" in section 1)
-   - other ideas offered on 9 Dec, not started: keep data after a restart, UI tests, release build prep, demo prep, Urdu or Arabic
+   - other ideas offered on 9 Dec, not started: demo prep (richer data, 60-second script, recorded video from the emulator), Urdu or Arabic
 5. To demo the newest features:
+   - **Data stays after a restart:** ask for a seat, close the app (swipe it away), open it again. You are still signed in and the request is there. Profile, "Reset demo data" brings back the sample data.
    - **Ride safety as Aisha:** Prayers, Al-Noor Taraweeh, three-dot menu on the Rahman family's ride: Report a problem, or Block. After a block the ride is gone. Profile, Blocked people: Unblock.
    - **Reports as Imam Yusuf:** Profile, Reports. Ride reports sit next to iftar reports, with "Remove ride".
    - **Safety screen:** "Call 911 first" card at the top. The button opens the phone app with 911 filled in; it does not call.
@@ -33,7 +34,10 @@
 | Item | Status |
 |---|---|
 | Android app, all core screens | Done |
-| Business rules + unit tests (50) | Done, all passing |
+| Business rules + unit tests (54) | Done, all passing |
+| UI tests on the emulator (6) | Done 9 Dec, all passing |
+| Data saved on the phone (survives a restart) | Done 9 Dec |
+| Release build (R8 shrinking, signing from a local file) | Done 9 Dec. Needs the user's signing key for a Play Store build. |
 | Day 3 to 4 features (no backend needed) | Done on 8 Dec (see below) |
 | Map view (area pins) | Built 8 Dec, waiting for the Maps key |
 | Prayers tab (Taraweeh, Jumuah, Eid) + free carpools | Built and checked on the emulator 8 Dec |
@@ -44,7 +48,7 @@
 | README | Done ([../README.md](../README.md)) |
 | Emulator | Fixed on 8 Dec: Medium_Phone_API_36.1 now opens on our app, not an old app from an earlier project. See section 2. |
 | Git | Local repo at `C:\Code\npp-qa`, branch `main`, commits are local only. **Nothing pushed.** No remote set. |
-| Backend | **Shelved for now (user's call on 8 Dec).** Data is in memory and resets when the app closes. |
+| Backend | **Shelved for now (user's call on 8 Dec).** Demo data is saved on the phone (see "Added on day 3"). |
 
 ### What works today (demo data)
 - Sign in by email, or one-tap demo accounts: Aisha (guest), The Rahman family (approved host), The Ali family (host waiting for approval), Imam Yusuf (mosque admin).
@@ -84,6 +88,14 @@
 - **Emergency card** at the top of Safety: "In an emergency, call 911 first", with a "Call 911" button that opens the phone app with 911 filled in (it never calls by itself). Safety also has new "For everyone" and "For rides" sections.
 - **18+ rule at sign-up.** "I am 18 or older" must be ticked to create a profile, and the repository checks it too. Under 18: a parent or guardian makes the account and brings them as part of their group.
 - **Code:** `core/ui/SafetyUi.kt` (report dialog, block dialog, three-dot menu, emergency card), `RideReport` and `canManageRide` in `Community.kt`, `blockedIds` on `User`, `blockUser` in both repositories. 9 new unit tests.
+
+### Data saved on the phone, UI tests, release build (9 Dec, later)
+- **Data survives a restart.** `core/data/LocalStore.kt` saves all iftar, ride and sign-in data to one JSON file with DataStore, a short moment after each change. On start it loads the file; the splash screen waits for it (a few milliseconds). A broken or old-format file is ignored and the app starts from the demo data. `SavedState.VERSION` must go up if the saved shape changes in a way old files can't load.
+- **Reset demo data:** Profile, "Reset demo data" (with a confirm dialog) clears everything and signs out. Useful before a demo, and because the sample iftars are dated from the day the data was first made (after a few days, "today" iftars are in the past: reset to fix).
+- **UI tests** in `app/src/androidTest` (Compose UI tests with Hilt). `TestDataModule` gives each test fresh demo data with no delay and never saves, so tests never touch demo data. Covered: a guest asks for a seat, a host posts an iftar, a host accepts a request, the full carpool loop (Aisha asks, signs out, the driver accepts her request), the 18+ rule on sign-up, and a start-up smoke test. The tests also check the data behind the screen, not just the text. Run with the emulator open: `.\gradlew connectedDebugAndroidTest`.
+- **Accept and Decline buttons now say whose request they are** to TalkBack ("Accept Omar"), on iftar requests and ride requests. The UI tests found this: with two requests on screen, both buttons were just "Accept".
+- **Release build:** R8 code and resource shrinking is on (release APK 2.4 MB, debug 17 MB). Checked on the emulator: sign-in, iftar detail, seat request, Prayers, restart with saved data, reset. Signing reads `keystore.properties` (gitignored) or `SEAT_KEYSTORE_FILE`, `SEAT_KEYSTORE_PASSWORD`, `SEAT_KEY_ALIAS`, `SEAT_KEY_PASSWORD`. Without them the release build is signed with the debug key (works on an emulator, refused by the Play Store) and Gradle prints a warning.
+- **Code:** `LocalStore.kt` (with `DemoStore` interface and date serializers), `snapshot()` / `restore()` / `resetToDemo()` on both fake repositories, `@Serializable` on the models, `app/proguard-rules.pro`, `keystore.properties.example`. 4 new unit tests in `SavedStateTest`.
 
 ### Accessibility checks (9 Dec)
 How: `tools/a11y_scan.py` reads each screen's accessibility tree on the emulator and flags tappable things with no label or too small. `-r` prints what TalkBack reads, in order. `tools/contrast_check.py` checks every text and background pair in `Theme.kt` against WCAG AA (4.5:1 for text).
@@ -141,6 +153,8 @@ AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Mater
 
 ### Handy commands
 - Build and test: `.\gradlew testDebugUnitTest assembleDebug` (from `seat-at-the-table`)
+- UI tests (emulator open): `.\gradlew connectedDebugAndroidTest`. One class: add `-Pandroid.testInstrumentationRunnerArguments.class=com.seatatthetable.app.MainFlowsTest`
+- Release APK: `.\gradlew assembleRelease`, output `app\build\outputs\apk\release\app-release.apk`
 - Emulator: `emulator -avd Medium_Phone_API_36.1 -no-snapshot-save -no-audio` (start it from your home folder; never `-wipe-data`)
 - Install and launch: `adb install -r app\build\outputs\apk\debug\app-debug.apk` then `adb shell am start -n com.seatatthetable.app/.MainActivity`
 - Scripted taps and screenshots: `python tools\adb_ui.py tap "Aisha"`, `python tools\adb_ui.py shot 02-guest-seats`
@@ -177,7 +191,7 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [ ] Demo or real switch: a simple setting or build-time default inside the one build. **Not an environment picker and not flavors.**
 - [ ] Seed script or admin screen for the 3 demo mosques.
 - [ ] Optional: Firebase Emulator Suite for local testing (needs the `firebase` CLI through npm).
-- [ ] Tests: keep the 50 unit tests green; add rules tests if the emulator is set up.
+- [ ] Tests: keep the 54 unit tests and the UI tests green; add rules tests if the emulator is set up.
 
 ### Day 3: trust and reminders
 - [x] Reminder notification before iftar for accepted guests and hosts (WorkManager, local). FCM push comes with the backend.
@@ -232,7 +246,9 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [ ] Launch partner: one real mosque or student group to seed real seats.
 - [ ] Seed realistic demo data in Firebase.
 - [ ] Record the 60-second demo (story in the research doc: Aisha, day 3 of Ramadan).
-- [ ] Signed release APK (**needs the user to decide** where the signing key lives; it must not be committed); final README and screenshots.
+- [x] Release build set up: R8 shrinking, signing read from `keystore.properties` or env vars (9 Dec).
+- [ ] Signed release APK: **needs the user's key** (where it lives is the user's call; never committed). Then add the release SHA-1 to the Maps key.
+- [ ] Final README and screenshots.
 - [ ] Push to a remote **only when the user asks**.
 
 ---

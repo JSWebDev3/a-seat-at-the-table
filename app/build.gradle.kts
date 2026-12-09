@@ -39,6 +39,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        // UI tests run with Hilt's test application, so each test gets fresh demo data (see androidTest).
+        testInstrumentationRunner = "com.seatatthetable.app.HiltTestRunner"
         manifestPlaceholders["mapsApiKey"] = mapsApiKey
         buildConfigField("boolean", "MAPS_ENABLED", mapsApiKey.isNotBlank().toString())
     }
@@ -111,4 +113,14 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+
+    // UI tests on the emulator: ./gradlew connectedDebugAndroidTest
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
+    kspAndroidTest(libs.kotlin.metadata.jvm)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

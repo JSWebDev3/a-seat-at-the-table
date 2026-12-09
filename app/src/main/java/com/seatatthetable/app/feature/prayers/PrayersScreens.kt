@@ -550,8 +550,17 @@ private fun DriverRequestRow(
         }
         if (r.status == RequestStatus.PENDING) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onAnswer(r.id, true) }, enabled = !busy) { Text("Accept") }
-                OutlinedButton(onClick = { onAnswer(r.id, false) }, enabled = !busy) { Text("Decline") }
+                // Spoken names say whose request it is, since several can be on screen.
+                Button(
+                    onClick = { onAnswer(r.id, true) },
+                    enabled = !busy,
+                    modifier = Modifier.semantics { contentDescription = "Accept ${r.riderName}" },
+                ) { Text("Accept") }
+                OutlinedButton(
+                    onClick = { onAnswer(r.id, false) },
+                    enabled = !busy,
+                    modifier = Modifier.semantics { contentDescription = "Decline ${r.riderName}" },
+                ) { Text("Decline") }
             }
         }
     }

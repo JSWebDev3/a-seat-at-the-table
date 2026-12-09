@@ -65,7 +65,7 @@ The sign-in screen has four one-tap demo accounts:
 
 You can also type any new email to create your own guest or host profile.
 
-**Demo mode:** all data lives in memory on the phone and resets when the app closes. There is no backend yet.
+**Demo mode:** there is no backend yet. All data is saved on the phone, so it stays after the app closes. Profile, "Reset demo data" brings back the sample data.
 
 ## Tech stack
 
@@ -83,7 +83,9 @@ Latest stable versions as of 7 Dec 2026, all in [gradle/libs.versions.toml](grad
 | Text input | State-based `TextFieldState` text fields |
 | Other | Splash screen API, edge to edge, dynamic colour ready (off by default to keep the brand colours) |
 | Build | AGP 9.5, Gradle 9.9, version catalog, single build (no flavors, no environment picker) |
-| Tests | JUnit, kotlinx-coroutines-test, Turbine (50 unit tests). Accessibility scan and WCAG contrast check scripts in `tools/` |
+| Saving | DataStore with kotlinx.serialization JSON (demo data survives a restart) |
+| Tests | JUnit, kotlinx-coroutines-test, Turbine (54 unit tests). Compose UI tests with Hilt on the emulator (6 tests). Accessibility scan and WCAG contrast check scripts in `tools/` |
+| Release | R8 code and resource shrinking (2.4 MB APK), signing from a local `keystore.properties` |
 
 ### Project layout
 
@@ -113,6 +115,10 @@ Open the `seat-at-the-table` folder in Android Studio and press Run. Or from a t
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
+**UI tests** (with the emulator open): `.\gradlew connectedDebugAndroidTest`. Each test starts from fresh demo data and never touches what you saved on the phone.
+
+**Release build:** `.\gradlew assembleRelease`. To sign it for the Play Store, copy `keystore.properties.example` to `keystore.properties` (gitignored) and fill it in. Never commit the key or its passwords. Without that file the release build uses the debug key, which is fine for trying it on an emulator.
+
 **Google Maps key (optional):** add `MAPS_API_KEY=your-key` to `local.properties` (gitignored). Without it the app still builds, and the Map view lists open iftars by area instead. Setup steps are in [docs/PROGRESS.md](docs/PROGRESS.md) ("Map view: adding the key").
 
 **Emulator:** use the Medium Phone (API 36.1) emulator from Android Studio's Device Manager. On the build PC, cold booting the emulator crashes, so it relies on its saved Quick Boot snapshot. Don't wipe it. Details are in [docs/PROGRESS.md](docs/PROGRESS.md), section 2.
@@ -131,4 +137,4 @@ Full status, build gotchas and the day by day task list are in [docs/PROGRESS.md
 - The legal and insurance steps in [docs/liability-research.md](docs/liability-research.md) (report, block and the 18+ rule are built)
 - Real backend (for example Firebase Auth and Firestore) behind `AppRepository` (on hold for now)
 - Launch partner: one real mosque or student group to seed real seats
-- Signed release APK and a 60-second demo video
+- Signed release APK (the build is ready, it needs the signing key) and a 60-second demo video
