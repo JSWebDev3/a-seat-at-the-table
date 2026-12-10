@@ -109,6 +109,22 @@ import com.seatatthetable.app.core.ui.theme.SeatTheme
 import com.seatatthetable.app.core.ui.timeLabel
 import com.seatatthetable.app.core.ui.whenLabel
 import com.seatatthetable.app.feature.requests.HostRequestCard
+import android.content.Intent
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import com.seatatthetable.app.core.data.Areas
+import com.seatatthetable.app.core.data.FoodTag
+import com.seatatthetable.app.core.data.HomeTag
+import com.seatatthetable.app.core.data.HostStats
+import com.seatatthetable.app.core.data.Language
+import com.seatatthetable.app.core.data.SeatFilters
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.ZonedDateTime
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -131,6 +147,7 @@ fun SeatsRoute(
     val user = s.user
     val isHost = user?.role == Role.HOST
     var showMap by rememberSaveable { mutableStateOf(false) }
+    var showMoreFilters by remember { mutableStateOf(false) }
 
     AppScaffold(
         title = "Open iftar seats",
@@ -164,6 +181,16 @@ fun SeatsRoute(
             ) {
                 ListMapToggle(showMap, onChange = { showMap = it })
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // First, so people see it without scrolling the row.
+                    item {
+                        val more = s.filters.moreCount
+                        FilterChip(
+                            selected = more > 0,
+                            onClick = { showMoreFilters = true },
+                            label = { Text(if (more > 0) "More filters ($more)" else "More filters") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_tune), null, Modifier.size(18.dp)) },
+                        )
+                    }
                     items(DayFilter.entries) { f ->
                         FilterChip(selected = s.filters.day == f, onClick = { vm.setDay(f) }, label = { Text(f.label) })
                     }
@@ -207,6 +234,93 @@ fun SeatsRoute(
             }
         }
     }
+    if (showMoreFilters) {
+        MoreFiltersSheet(s.filters, s.items.size, vm, onDismiss = { showMoreFilters = false })
+    }
+}
+
+/** Languages, food and home filters, in a bottom sheet so the chip row stays short. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun MoreFiltersSheet(f: SeatFilters, count: Int, vm: SeatsViewModel, onDismiss: () -> Unit) {
+    // Open fully, so the Clear and Show buttons are on screen (not under the half-open fold).
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionTitle("Languages at the table")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Language.entries.forEach { l -> FilterChip(l in f.languages, onClick = { vm.toggleLanguage(l) }, label = { Text(l.label) }) }
+            }
+            SectionTitle("Food")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FoodTag.entries.forEach { t -> FilterChip(t in f.foods, onClick = { vm.toggleFood(t) }, label = { Text(t.label) }) }
+            }
+            SectionTitle("The home")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(f.stepFree, onClick = vm::toggleStepFree, label = { Text("Step-free entry") })
+                FilterChip(f.noPets, onClick = vm::toggleNoPets, label = { Text("No pets") })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = vm::clearMoreFilters, enabled = f.moreCount > 0) { Text("Clear") }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = onDismiss) { Text(if (count == 1) "Show 1 iftar" else "Show $count iftars") }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** Today's iftar time in the person's area, counting down. Worked out on the phone from the sunset. */
+@Composable
+private fun IftarCountdownCard(area: String) {
+    val c = MaterialTheme.colorScheme
+    val now by produceState(ZonedDateTime.now(Areas.zone)) {
+        while (true) {
+            value = ZonedDateTime.now(Areas.zone)
+            delay(30_000)
+        }
+    }
+    val today = now.toLocalDate()
+    val iftarToday = Areas.iftarTime(today, area)
+    val before = now.toLocalTime().isBefore(iftarToday)
+    val time = if (before) iftarToday else Areas.iftarTime(today.plusDays(1), area)
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = c.primaryContainer,
+        contentColor = c.onPrimaryContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(painterResource(R.drawable.ic_sunset), null, Modifier.size(36.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${if (before) "Iftar today" else "Iftar tomorrow"} in $area",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(timeLabel(time), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    if (before) "In ${countdown(Duration.between(now.toLocalTime(), iftarToday))}" else "Today's fast is done. May Allah accept it.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text("Sunset time. Check with your mosque.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/** "2 h 14 min", or "14 min". */
+internal fun countdown(d: Duration): String {
+    val total = maxOf(1, d.toMinutes() + if (d.toSecondsPart() > 0) 1 else 0)
+    val h = total / 60
+    val m = total % 60
+    return if (h > 0) "$h h $m min" else "$m min"
 }
 
 @Composable
@@ -222,6 +336,7 @@ private fun SeatList(s: SeatsUiState, listState: LazyListState, padding: Padding
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
+        s.user?.let { user -> item(key = "iftar-time") { IftarCountdownCard(user.area) } }
         s.pendingMosqueName?.let { mosque ->
             item(key = "pending") {
                 Banner(
@@ -329,7 +444,9 @@ fun SeatCard(item: SeatItem, onClick: () -> Unit, modifier: Modifier = Modifier,
             }
             IconLine(R.drawable.ic_calendar_today, whenLabel(seat, today))
             IconLine(R.drawable.ic_location_on, seat.area)
+            if (seat.languages.isNotEmpty()) IconLine(R.drawable.ic_translate, seat.languages.joinToString { it.label })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (item.stats.trusted) TrustedPill()
                 SeatsLeftPill(seat)
                 if (seat.familyFriendly) Pill("Family friendly")
                 if (seat.sistersOnly) Pill("Sisters only")
@@ -352,11 +469,18 @@ private fun SeatsLeftPill(seat: Seat) {
         label = "seatsLeft",
     ) { left ->
         if (left == 0) {
-            Pill(if (seat.removed) "Cancelled" else "Full")
+            Pill(if (seat.removed) "Cancelled" else "Full: waitlist open")
         } else {
             Pill("$left of ${seat.totalSeats} seats left", c.secondaryContainer, c.onSecondaryContainer)
         }
     }
+}
+
+/** Shown when a host has enough thank-you notes from past guests. */
+@Composable
+private fun TrustedPill() {
+    val c = MaterialTheme.colorScheme
+    Pill("Trusted host", c.primaryContainer, c.onPrimaryContainer)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -417,6 +541,7 @@ fun SeatDetailRoute(seatId: String, onBack: () -> Unit, onSafety: () -> Unit, on
                 HostBadge(seat.hostType, size = 64.dp, modifier = Modifier.morphElement(SharedKeys.seatBadge(seat.id)))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     s.mosque?.let { Pill("Approved by ${it.name}") }
+                    if (s.hostStats.trusted) TrustedPill()
                     SeatsLeftPill(seat)
                     if (seat.familyFriendly) Pill("Family friendly")
                     if (seat.sistersOnly) Pill("Sisters only")
@@ -446,6 +571,21 @@ fun SeatDetailRoute(seatId: String, onBack: () -> Unit, onSafety: () -> Unit, on
                         HorizontalDivider(color = c.outlineVariant)
                         Text(seat.notes, style = MaterialTheme.typography.bodyLarge)
                     }
+                    if (s.hostStats.guestsHosted > 0 || s.hostStats.thankYous > 0) {
+                        HorizontalDivider(color = c.outlineVariant)
+                        IconLine(R.drawable.ic_volunteer_activism, hostRecord(s.hostStats))
+                    }
+                }
+            }
+
+            if (seat.languages.isNotEmpty() || seat.foods.isNotEmpty() || seat.home.isNotEmpty()) {
+                ElevatedSection {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionTitle("At this table")
+                        TagGroup(R.drawable.ic_translate, "Languages", seat.languages.map { it.label })
+                        TagGroup(R.drawable.ic_restaurant, "Food (all halal)", seat.foods.map { it.label })
+                        TagGroup(R.drawable.ic_home, "The home", seat.home.map { it.label })
+                    }
                 }
             }
 
@@ -465,13 +605,20 @@ fun SeatDetailRoute(seatId: String, onBack: () -> Unit, onSafety: () -> Unit, on
                 }
                 seat.removed -> Unit
                 user?.role == Role.HOST -> Text("You are signed in as a host. Sign in as a guest to request seats.", color = c.onSurfaceVariant)
-                s.myActiveRequest != null -> MyRequestCard(
-                    s.myActiveRequest!!,
-                    busy = s.busy == Busy.Cancel,
-                    onCancel = { vm.cancel(s.myActiveRequest!!.id) },
-                )
+                s.myActiveRequest != null -> {
+                    val mine = s.myActiveRequest!!
+                    MyRequestCard(
+                        mine,
+                        busy = s.busy == Busy.Cancel,
+                        onCancel = { vm.cancel(mine.id) },
+                        waitPosition = s.waitPosition,
+                    )
+                    if (mine.status == RequestStatus.ACCEPTED && !seat.date.isBefore(LocalDate.now())) {
+                        SharePlansCard(shared = mine.sharedPlans, text = vm::plansText, onShared = vm::plansShared)
+                    }
+                }
                 seat.date.isBefore(LocalDate.now()) -> Banner(R.drawable.ic_info, "This iftar has passed.")
-                seat.seatsLeft == 0 -> Banner(R.drawable.ic_info, "This iftar is full. Try another day or host.")
+                seat.seatsLeft == 0 -> RequestForm(vm, party, s.maxParty, busy = s.busy == Busy.Waitlist, waitlist = true)
                 else -> RequestForm(vm, party, s.maxParty, busy = s.busy == Busy.Request)
             }
 
@@ -517,10 +664,16 @@ fun SeatDetailRoute(seatId: String, onBack: () -> Unit, onSafety: () -> Unit, on
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RequestForm(vm: SeatDetailViewModel, party: Int, maxParty: Int, busy: Boolean) {
+private fun RequestForm(vm: SeatDetailViewModel, party: Int, maxParty: Int, busy: Boolean, waitlist: Boolean = false) {
     ElevatedSection {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SectionTitle("Ask for a seat")
+            SectionTitle(if (waitlist) "This iftar is full" else "Ask for a seat")
+            if (waitlist) {
+                Text(
+                    "Join the waitlist. If seats open up, you move up in the order people joined, and the host decides.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Stepper(party, vm::setPartySize, min = 1, max = maxParty, label = "People (including you)")
             OutlinedTextField(
                 state = vm.message,
@@ -530,13 +683,25 @@ private fun RequestForm(vm: SeatDetailViewModel, party: Int, maxParty: Int, busy
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
-            BusyButton("Send request", busy = busy, onClick = { vm.request() })
+            OutlinedTextField(
+                state = vm.foodNeeds,
+                label = { Text("Allergies or food needs (optional)") },
+                lineLimits = TextFieldLineLimits.SingleLine,
+                inputTransformation = InputTransformation.maxLengthTrim(200),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (waitlist) {
+                BusyButton("Join the waitlist", busy = busy, onClick = { vm.joinWaitlist() })
+            } else {
+                BusyButton("Send request", busy = busy, onClick = { vm.request() })
+            }
         }
     }
 }
 
 @Composable
-fun MyRequestCard(request: SeatRequest, onCancel: () -> Unit, busy: Boolean = false) {
+fun MyRequestCard(request: SeatRequest, onCancel: () -> Unit, busy: Boolean = false, waitPosition: Int? = null) {
     ElevatedSection {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -547,8 +712,67 @@ fun MyRequestCard(request: SeatRequest, onCancel: () -> Unit, busy: Boolean = fa
             if (request.message.isNotBlank()) {
                 Text("\"${request.message}\"", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (request.foodNeeds.isNotBlank()) Text("Food needs: ${request.foodNeeds}")
+            waitPosition?.let {
+                Text(
+                    if (it == 1) "You're next on the waitlist. We'll tell you if a seat opens."
+                    else "You're number $it on the waitlist. We'll tell you if a seat opens.",
+                )
+            }
             if (request.isActive) {
-                OutlinedButton(onClick = onCancel, enabled = !busy) { Text(if (busy) "Cancelling..." else "Cancel request") }
+                val label = if (request.status == RequestStatus.WAITLISTED) "Leave the waitlist" else "Cancel request"
+                OutlinedButton(onClick = onCancel, enabled = !busy) { Text(if (busy) "Cancelling..." else label) }
+            }
+        }
+    }
+}
+
+/** For accepted guests: tell someone you trust where you will be. Turns on a "home safe?" reminder. */
+@Composable
+private fun SharePlansCard(shared: Boolean, text: () -> String?, onShared: () -> Unit) {
+    val context = LocalContext.current
+    ElevatedSection {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionTitle("Share your plans")
+            Text(
+                if (shared) "Shared. After iftar we'll remind you to tell them you're home safe."
+                else "Going to someone's home for the first time? Tell a friend or family member where you'll be.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = {
+                val message = text() ?: return@OutlinedButton
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, message)
+                }
+                context.startActivity(Intent.createChooser(send, "Share your iftar plans"))
+                onShared()
+            }) {
+                Icon(painterResource(R.drawable.ic_share), null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                Text(if (shared) "Share again" else "Share my plans")
+            }
+        }
+    }
+}
+
+/** "Welcomed 4 guests, 2 thank-you notes" */
+private fun hostRecord(st: HostStats): String {
+    val guests = if (st.guestsHosted == 1) "1 guest" else "${st.guestsHosted} guests"
+    val notes = if (st.thankYous == 1) "1 thank-you note" else "${st.thankYous} thank-you notes"
+    return "Welcomed $guests before, $notes"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagGroup(icon: Int, title: String, tags: List<String>) {
+    if (tags.isEmpty()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                tags.forEach { Pill(it) }
             }
         }
     }
@@ -565,7 +789,8 @@ fun PostSeatRoute(editSeatId: String?, onBack: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     var pickTime by remember { mutableStateOf(false) }
     val today = LocalDate.now()
-    val dayList = rememberLazyListState(initialFirstVisibleItemIndex = s.dayIndex)
+    val dayList = rememberLazyListState(initialFirstVisibleItemIndex = s.selected.minOrNull() ?: 0)
+    val firstDay = s.pickedDates.firstOrNull() ?: today
 
     AppScaffold(
         title = if (s.editing) "Edit iftar" else "Offer iftar seats",
@@ -581,10 +806,26 @@ fun PostSeatRoute(editSeatId: String?, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SectionTitle("Which day?")
+            SectionTitle(if (s.editing) "Which day?" else "Which days?")
             LazyRow(state = dayList, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(s.days) { i, d ->
-                    FilterChip(selected = s.dayIndex == i, onClick = { vm.setDay(i) }, label = { Text(dateLabel(d, today)) })
+                    FilterChip(selected = i in s.selected, onClick = { vm.toggleDay(i) }, label = { Text(dateLabel(d, today)) })
+                }
+            }
+            if (!s.editing) {
+                // Repeat: post the same iftar on several days in one go.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Repeat:", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FilterChip(s.selected.size == 1, onClick = vm::justOneDay, label = { Text("Once") })
+                    AssistChip(onClick = vm::repeatNextWeek, label = { Text("Next 7 days") })
+                    AssistChip(onClick = vm::repeatFridays, label = { Text("Every Friday") })
+                }
+                if (s.selected.size > 1) {
+                    Text(
+                        "${s.selected.size} days picked: ${s.pickedDates.joinToString { dateLabel(it, today) }}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             Surface(
@@ -601,9 +842,27 @@ fun PostSeatRoute(editSeatId: String?, onBack: () -> Unit) {
                     Icon(painterResource(R.drawable.ic_schedule), null, tint = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
                         Text("Iftar time", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        AnimatedContent(s.time, label = "time") { Text(timeLabel(it), style = MaterialTheme.typography.titleLarge) }
+                        val shown = if (s.followSunset) "Sunset, ${timeLabel(vm.sunsetFor(firstDay))}" else timeLabel(s.time)
+                        AnimatedContent(shown, label = "time") { Text(it, style = MaterialTheme.typography.titleLarge) }
+                        Text(
+                            when {
+                                s.followSunset && s.selected.size > 1 -> "Follows the sunset in your area each day"
+                                s.followSunset -> "Worked out from the sunset in your area"
+                                s.selected.size > 1 -> "The same time every day"
+                                else -> "A time you picked"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     Text("Change", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            if (!s.followSunset) {
+                TextButton(onClick = vm::useSunset) {
+                    Icon(painterResource(R.drawable.ic_sunset), null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                    Text("Use the sunset time instead")
                 }
             }
             Stepper(s.seats, vm::setSeats, min = s.minSeats, max = 50, label = "Open seats")
@@ -635,8 +894,22 @@ fun PostSeatRoute(editSeatId: String?, onBack: () -> Unit) {
             )
             SwitchRow("Family friendly", s.familyFriendly, vm::setFamily)
             SwitchRow("Sisters only", s.sistersOnly, vm::setSisters)
+            SectionTitle("At your table")
+            ChipGroup("Languages spoken") {
+                Language.entries.forEach { l -> FilterChip(l in s.languages, onClick = { vm.toggleLanguage(l) }, label = { Text(l.label) }) }
+            }
+            ChipGroup("Food (all halal)") {
+                FoodTag.entries.forEach { t -> FilterChip(t in s.foods, onClick = { vm.toggleFood(t) }, label = { Text(t.label) }) }
+            }
+            ChipGroup("Your home") {
+                HomeTag.entries.forEach { h -> FilterChip(h in s.home, onClick = { vm.toggleHome(h) }, label = { Text(h.label) }) }
+            }
             BusyButton(
-                text = if (s.editing) "Save changes" else "Post seats",
+                text = when {
+                    s.editing -> "Save changes"
+                    s.selected.size > 1 -> "Post on ${s.selected.size} days"
+                    else -> "Post seats"
+                },
                 busy = s.busy,
                 onClick = { vm.save(onBack) },
                 enabled = vm.address.text.isNotBlank() && vm.area.text.isNotBlank(),
@@ -646,7 +919,20 @@ fun PostSeatRoute(editSeatId: String?, onBack: () -> Unit) {
     }
 
     if (pickTime) {
-        IftarTimeDialog(initial = s.time, onDismiss = { pickTime = false }, onPick = { vm.setTime(it); pickTime = false })
+        IftarTimeDialog(
+            initial = if (s.followSunset) vm.sunsetFor(firstDay) else s.time,
+            onDismiss = { pickTime = false },
+            onPick = { vm.setTime(it); pickTime = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipGroup(title: String, chips: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
     }
 }
 

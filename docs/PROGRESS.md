@@ -1,7 +1,7 @@
 # A Seat at the Table: Progress and Next Tasks
 
-**Last updated:** 9 December 2026, day 3 of 5 (latest work: data saved on the phone, UI tests, release build)
-**Competition:** Ramadan non-profit competition, Social Good track. Application accepted. Day 1 = 7 Dec 2026, so the last build day is 11 Dec 2026.
+**Last updated:** 10 December 2026 (latest work: iftar countdown, table details, share my plans, waitlist, trusted host, repeat iftars)
+**Competition:** Ramadan non-profit competition, Social Good track. Application accepted. Day 1 = 7 Dec 2026. **Submission deadline: Sun 13 Dec 2026, 11:59 pm ET.**
 **Idea:** help people who are alone in Ramadan find an open iftar seat with an approved family, mosque or student group. Research: [../../ramadan-problem-research.md](../../ramadan-problem-research.md) (idea #1).
 
 ---
@@ -34,8 +34,9 @@
 | Item | Status |
 |---|---|
 | Android app, all core screens | Done |
-| Business rules + unit tests (54) | Done, all passing |
-| UI tests on the emulator (6) | Done 9 Dec, all passing |
+| Business rules + unit tests (67) | Done, all passing |
+| UI tests on the emulator (9) | Done, all passing (10 Dec) |
+| Six community features (countdown, table details, share my plans, waitlist, trusted host, repeat iftars) | Built and checked on the emulator 10 Dec |
 | Data saved on the phone (survives a restart) | Done 9 Dec |
 | Release build (R8 shrinking, signing from a local file) | Done 9 Dec. Needs the user's signing key for a Play Store build. |
 | Day 3 to 4 features (no backend needed) | Done on 8 Dec (see below) |
@@ -97,6 +98,17 @@
 - **Release build:** R8 code and resource shrinking is on (release APK 2.4 MB, debug 17 MB). Checked on the emulator: sign-in, iftar detail, seat request, Prayers, restart with saved data, reset. Signing reads `keystore.properties` (gitignored) or `SEAT_KEYSTORE_FILE`, `SEAT_KEYSTORE_PASSWORD`, `SEAT_KEY_ALIAS`, `SEAT_KEY_PASSWORD`. Without them the release build is signed with the debug key (works on an emulator, refused by the Play Store) and Gradle prints a warning.
 - **Code:** `LocalStore.kt` (with `DemoStore` interface and date serializers), `snapshot()` / `restore()` / `resetToDemo()` on both fake repositories, `@Serializable` on the models, `app/proguard-rules.pro`, `keystore.properties.example`. 4 new unit tests in `SavedStateTest`.
 
+### Six community features (10 Dec)
+- **Iftar time and countdown.** The top of the iftar list shows today's iftar time for your area and a live countdown ("In 2 h 14 min"). The time is worked out on the phone from the sunset (NOAA formula in `core/data/SunTimes.kt`, rounded up to the next minute), so no internet or prayer-time service is needed. It says "Sunset time. Check with your mosque." Sample iftars now use the real sunset time too.
+- **Table details.** Hosts say which languages are spoken, food options (vegetarian, nut-free, gluten-free, dairy-free; all food is halal) and about the home (step-free entry, pets, small kids). Guests see these on the card and the detail ("At this table"), and can filter with **More filters** (first chip in the row): languages (any of), food (all of), step-free, no pets. Guests can add "Allergies or food needs" to a request; the host sees it on the request.
+- **Share my plans.** Once a guest is accepted, a card lets them send the host name, mosque, date, time and address to a friend or family member with any app (Android share sheet). The app then adds a **"Home safe?"** reminder 3 hours after iftar. Nothing is sent by the app itself.
+- **Waitlist.** A full iftar shows "Full: waitlist open". Guests can join the waitlist (with message and food needs) and see their place. When seats open (the host adds seats, an accepted guest cancels, or a block frees seats), the first group that fits moves up to a normal request, and the guest and host are told. Leaving the waitlist does not bother the host.
+- **Trusted host badge.** A host with 3 or more thank-you notes gets a "Trusted host" pill. The detail shows "Welcomed N guests before, M thank-you notes". Sample history: Al-Noor is trusted; the Rahman family becomes trusted after Aisha says thank you for yesterday.
+- **Repeat an iftar.** When offering seats, hosts can pick several days, "Next 7 days" or "Every Friday" (up to 14 days). The time follows the sunset each day unless the host sets a time. All days are checked first, so it posts all or nothing. A new iftar starts with the address and table details from the host's last one.
+- **Also fixed:** the host's Requests tab now shows waiting requests first, then upcoming iftars, then past ones (newest first). Before, past accepted guests could sit above a waiting request.
+- **Code:** `SunTimes.kt`, `Areas.iftarTime`, `FoodTag` / `Language` / `HomeTag` / `HostStats` / `waitlistPosition` in `Models.kt`, `postSeats`, `joinWaitlist`, `markPlansShared`, `promoteWaitlist` in `FakeRepository`, `MoreFiltersSheet`, `IftarCountdownCard`, `SharePlansCard` in `SeatsScreens.kt`. 13 new unit tests (`SunTimesTest`, `TableFeaturesTest`) and 3 new UI tests (waitlist, more filters, countdown).
+- **Saved data:** new fields have defaults, so data saved before this change still loads. Use "Reset demo data" to get the new sample history.
+
 ### Accessibility checks (9 Dec)
 How: `tools/a11y_scan.py` reads each screen's accessibility tree on the emulator and flags tappable things with no label or too small. `-r` prints what TalkBack reads, in order. `tools/contrast_check.py` checks every text and background pair in `Theme.kt` against WCAG AA (4.5:1 for text).
 - **Labels and tap size:** all main screens for guest, host, driver and admin scan clean. Fixed: the switches on Profile, Offer seats and Offer ride had no label for TalkBack (the label was a separate text). The whole row is now one switch. Same fix for the licence checkbox on Offer ride.
@@ -153,6 +165,7 @@ AGP 9.5.3, Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM 2026.12.00 (Mater
 
 ### Handy commands
 - Build and test: `.\gradlew testDebugUnitTest assembleDebug` (from `seat-at-the-table`)
+- If a test build fails with "Number of loaded files in snapshots differs" (KSP cache, happens after a release build): delete `app\build\kspCaches\debugAndroidTest` and run again.
 - UI tests (emulator open): `.\gradlew connectedDebugAndroidTest`. One class: add `-Pandroid.testInstrumentationRunnerArguments.class=com.seatatthetable.app.MainFlowsTest`
 - Release APK: `.\gradlew assembleRelease`, output `app\build\outputs\apk\release\app-release.apk`
 - Emulator: `emulator -avd Medium_Phone_API_36.1 -no-snapshot-save -no-audio` (start it from your home folder; never `-wipe-data`)
@@ -191,7 +204,7 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [ ] Demo or real switch: a simple setting or build-time default inside the one build. **Not an environment picker and not flavors.**
 - [ ] Seed script or admin screen for the 3 demo mosques.
 - [ ] Optional: Firebase Emulator Suite for local testing (needs the `firebase` CLI through npm).
-- [ ] Tests: keep the 54 unit tests and the UI tests green; add rules tests if the emulator is set up.
+- [ ] Tests: keep the 67 unit tests and the UI tests green; add rules tests if the emulator is set up.
 
 ### Day 3: trust and reminders
 - [x] Reminder notification before iftar for accepted guests and hosts (WorkManager, local). FCM push comes with the backend.

@@ -132,6 +132,7 @@ class FakeRepository(
             } else {
                 replaceRequest(r.copy(status = RequestStatus.CANCELLED))
             }
+            if (r.status == RequestStatus.ACCEPTED) promoteWaitlist(seat.id)
         }
     }
 
@@ -156,29 +157,40 @@ class FakeRepository(
 
     // ---------- Seats ----------
 
-    override suspend fun postSeat(draft: SeatDraft): Result<Seat> = act {
+    override suspend fun postSeat(draft: SeatDraft): Result<Seat> = postSeats(listOf(draft)).map { it.first() }
+
+    override suspend fun postSeats(drafts: List<SeatDraft>): Result<List<Seat>> = act {
         val me = requireSignedIn()
         check(me.role == Role.HOST) { "Only hosts can post seats." }
         check(me.approval == Approval.APPROVED) { "Your mosque has not approved you yet." }
-        validate(draft, minSeats = 1)
-        val seat = Seat(
-            id = newId(),
-            hostId = me.id,
-            hostName = me.name,
-            hostType = me.hostType ?: HostType.FAMILY,
-            mosqueId = requireNotNull(me.mosqueId),
-            date = draft.date,
-            iftarTime = draft.iftarTime,
-            area = draft.area.trim(),
-            address = draft.address.trim(),
-            totalSeats = draft.totalSeats,
-            seatsLeft = draft.totalSeats,
-            notes = draft.notes.trim(),
-            sistersOnly = draft.sistersOnly,
-            familyFriendly = draft.familyFriendly,
-        )
-        _seats.update { it + seat }
-        seat
+        require(drafts.isNotEmpty()) { "Please pick at least one day." }
+        require(drafts.size <= MAX_REPEAT_DAYS) { "You can post up to $MAX_REPEAT_DAYS days at once." }
+        require(drafts.map { it.date }.toSet().size == drafts.size) { "Each day can only be picked once." }
+        // Check every day first, so nothing is posted if one day is wrong.
+        drafts.forEach { validate(it, minSeats = 1) }
+        val posted = drafts.sortedBy { it.date }.map { draft ->
+            Seat(
+                id = newId(),
+                hostId = me.id,
+                hostName = me.name,
+                hostType = me.hostType ?: HostType.FAMILY,
+                mosqueId = requireNotNull(me.mosqueId),
+                date = draft.date,
+                iftarTime = draft.iftarTime,
+                area = draft.area.trim(),
+                address = draft.address.trim(),
+                totalSeats = draft.totalSeats,
+                seatsLeft = draft.totalSeats,
+                notes = draft.notes.trim(),
+                sistersOnly = draft.sistersOnly,
+                familyFriendly = draft.familyFriendly,
+                foods = draft.foods,
+                languages = draft.languages,
+                home = draft.home,
+            )
+        }
+        _seats.update { it + posted }
+        posted
     }
 
     override suspend fun updateSeat(seatId: String, draft: SeatDraft): Result<Seat> = act {
@@ -197,12 +209,17 @@ class FakeRepository(
             notes = draft.notes.trim(),
             sistersOnly = draft.sistersOnly,
             familyFriendly = draft.familyFriendly,
+            foods = draft.foods,
+            languages = draft.languages,
+            home = draft.home,
         )
         replaceSeat(updated)
         activeRequests(seatId).forEach {
             notify(it.guestId, NoticeKind.SEAT_CHANGED, seatId, "${seat.hostName} changed the details of their iftar. Please check the time and place.")
         }
-        updated
+        // More seats may let people on the waitlist move up.
+        promoteWaitlist(seatId)
+        findSeat(seatId)
     }
 
     override suspend fun removeSeat(seatId: String): Result<Unit> = act {
@@ -226,7 +243,29 @@ class FakeRepository(
 
     // ---------- Requests ----------
 
-    override suspend fun requestSeat(seatId: String, partySize: Int, message: String): Result<SeatRequest> = act {
+    override suspend fun requestSeat(seatId: String, partySize: Int, message: String, foodNeeds: String): Result<SeatRequest> = act {
+        val (me, seat) = checkCanAsk(seatId, partySize)
+        check(seat.seatsLeft >= partySize) { "Not enough seats left." }
+        val request = newRequest(me, seat, partySize, message, foodNeeds, RequestStatus.PENDING)
+        notify(seat.hostId, NoticeKind.NEW_REQUEST, seatId, "${me.name} asked for ${people(partySize)} ${day(seat.date)}.")
+        request
+    }
+
+    override suspend fun joinWaitlist(seatId: String, partySize: Int, message: String, foodNeeds: String): Result<SeatRequest> = act {
+        val (me, seat) = checkCanAsk(seatId, partySize)
+        check(seat.seatsLeft < partySize) { "There are seats left. Ask for a seat instead." }
+        newRequest(me, seat, partySize, message, foodNeeds, RequestStatus.WAITLISTED)
+    }
+
+    override suspend fun markPlansShared(requestId: String): Result<Unit> = act {
+        val me = requireSignedIn()
+        val request = findRequest(requestId)
+        check(request.guestId == me.id) { "This is not your request." }
+        check(request.status == RequestStatus.ACCEPTED) { "You can share your plans once the host accepts." }
+        replaceRequest(request.copy(sharedPlans = true))
+    }
+
+    private fun checkCanAsk(seatId: String, partySize: Int): Pair<User, Seat> {
         val me = requireSignedIn()
         check(me.role == Role.GUEST) { "Only guests can request seats." }
         val seat = findSeat(seatId)
@@ -235,21 +274,47 @@ class FakeRepository(
         check(!blockedBetween(me, _users.value.firstOrNull { it.id == seat.hostId })) { "This iftar is not available." }
         check(!seat.date.isBefore(today())) { "This iftar has already passed." }
         require(partySize in 1..MAX_PARTY) { "You can bring up to $MAX_PARTY people (including you)." }
-        check(seat.seatsLeft >= partySize) { "Not enough seats left." }
         check(_requests.value.none { it.seatId == seatId && it.guestId == me.id && it.isActive }) {
             "You already asked for this seat."
         }
+        return me to seat
+    }
+
+    private fun newRequest(me: User, seat: Seat, partySize: Int, message: String, foodNeeds: String, status: RequestStatus): SeatRequest {
+        val needs = foodNeeds.trim()
+        require(needs.length <= MAX_FOOD_NEEDS) { "Please keep food needs under $MAX_FOOD_NEEDS characters." }
         val request = SeatRequest(
             id = newId(),
-            seatId = seatId,
+            seatId = seat.id,
             guestId = me.id,
             guestName = me.name,
             partySize = partySize,
             message = message.trim(),
+            status = status,
+            foodNeeds = needs,
         )
         _requests.update { it + request }
-        notify(seat.hostId, NoticeKind.NEW_REQUEST, seatId, "${me.name} asked for ${people(partySize)} ${day(seat.date)}.")
-        request
+        return request
+    }
+
+    /**
+     * When seats free up, people on the waitlist move up in the order they joined, if their group fits.
+     * They become normal requests, so the host still decides.
+     */
+    private fun promoteWaitlist(seatId: String) {
+        val seat = findSeat(seatId)
+        if (seat.removed || seat.date.isBefore(today())) return
+        var room = seat.seatsLeft
+        _requests.value.filter { it.seatId == seatId && it.status == RequestStatus.WAITLISTED }.forEach { r ->
+            if (r.partySize > room) return@forEach
+            room -= r.partySize
+            replaceRequest(r.copy(status = RequestStatus.PENDING))
+            notify(
+                r.guestId, NoticeKind.SEAT_OPENED, seatId,
+                "A seat opened up at ${seat.hostName}'s iftar ${day(seat.date)}. Your request is now with the host.",
+            )
+            notify(seat.hostId, NoticeKind.NEW_REQUEST, seatId, "${r.guestName} moved up from the waitlist and asked for ${people(r.partySize)} ${day(seat.date)}.")
+        }
     }
 
     override suspend fun respondToRequest(requestId: String, accept: Boolean): Result<Unit> = act {
@@ -283,7 +348,10 @@ class FakeRepository(
             replaceSeat(seat.copy(seatsLeft = (seat.seatsLeft + request.partySize).coerceAtMost(seat.totalSeats)))
         }
         replaceRequest(request.copy(status = RequestStatus.CANCELLED))
-        notify(seat.hostId, NoticeKind.CANCELLED, seat.id, "${me.name} cancelled their request for the iftar ${day(seat.date)}.")
+        if (request.status != RequestStatus.WAITLISTED) {
+            notify(seat.hostId, NoticeKind.CANCELLED, seat.id, "${me.name} cancelled their request for the iftar ${day(seat.date)}.")
+        }
+        if (request.status == RequestStatus.ACCEPTED) promoteWaitlist(seat.id)
     }
 
     override suspend fun thankHost(requestId: String, message: String): Result<Unit> = act {
@@ -426,7 +494,6 @@ class FakeRepository(
         val dPast = d0.minusDays(1)
         val d1 = d0.plusDays(1)
         val d2 = d0.plusDays(2)
-        val iftar = LocalTime.of(16, 48)
 
         _mosques.value = listOf(
             Mosque("m1", "Al-Noor Community Masjid", "Downtown"),
@@ -457,43 +524,82 @@ class FakeRepository(
                 mosqueId = "m1", hostType = HostType.MOSQUE, isMosqueAdmin = true,
             ),
         )
+        // Iftar times are the real sunset in each area (see SunTimes), like a host would pick.
+        fun ift(d: LocalDate, area: String = "Downtown") = Areas.iftarTime(d, area)
+        val rahmanHome = "12 Cedar Lane, Unit 3"
+        // Past iftars with thank-you notes, so hosts show how many guests they welcomed.
+        // The Rahman family has 2 notes: Aisha's thank-you in the demo makes them a "Trusted host".
+        val past = listOf(
+            Triple("h1", "u-rahman", 9L) to Triple("Yusra", 2, "Jazakallah khair, the biryani was amazing!"),
+            Triple("h2", "u-rahman", 5L) to Triple("Daniel", 1, "Thank you for making me feel at home."),
+            Triple("h3", "u-alnoor", 8L) to Triple("Hamza", 1, "Beautiful iftar, everyone was so kind."),
+            Triple("h4", "u-alnoor", 7L) to Triple("Mariam", 3, "My kids loved it. Thank you!"),
+            Triple("h5", "u-alnoor", 6L) to Triple("Ibrahim", 1, "First iftar in Canada. I won't forget it."),
+            Triple("h6", "u-alnoor", 4L) to Triple("Fatima", 2, "So well organised, jazakallah khair."),
+        )
+        val history: List<Pair<Seat, SeatRequest>> = past.map { (seat, guest) ->
+            val (id, hostId, daysAgo) = seat
+            val (name, party, note) = guest
+            val date = d0.minusDays(daysAgo)
+            val host = if (hostId == "u-rahman") "The Rahman family" else "Al-Noor Community Iftar"
+            val type = if (hostId == "u-rahman") HostType.FAMILY else HostType.MOSQUE
+            Seat(
+                id, hostId, host, type, "m1", date, ift(date), "Downtown",
+                if (hostId == "u-rahman") rahmanHome else "Al-Noor Community Masjid, main hall",
+                totalSeats = party + 1, seatsLeft = 1,
+            ) to SeatRequest("hr-$id", id, "u-guest-${name.lowercase()}", name, party, "Salaam!", RequestStatus.ACCEPTED, thankYou = note)
+        }
         _seats.value = listOf(
             // Yesterday: Aisha was accepted, so she can say thank you in the demo.
             Seat(
-                "s0", "u-rahman", "The Rahman family", HostType.FAMILY, "m1", dPast, iftar.minusMinutes(1),
-                "Downtown", "12 Cedar Lane, Unit 3", totalSeats = 3, seatsLeft = 2,
+                "s0", "u-rahman", "The Rahman family", HostType.FAMILY, "m1", dPast, ift(dPast),
+                "Downtown", rahmanHome, totalSeats = 3, seatsLeft = 2,
                 notes = "Home-cooked haleem.", familyFriendly = true,
+                foods = setOf(FoodTag.NUT_FREE), languages = setOf(Language.URDU, Language.ENGLISH), home = setOf(HomeTag.PETS, HomeTag.SMALL_KIDS),
             ),
             Seat(
-                "s1", "u-rahman", "The Rahman family", HostType.FAMILY, "m1", d0, iftar,
-                "Downtown", "12 Cedar Lane, Unit 3", totalSeats = 3, seatsLeft = 2,
+                "s1", "u-rahman", "The Rahman family", HostType.FAMILY, "m1", d0, ift(d0),
+                "Downtown", rahmanHome, totalSeats = 3, seatsLeft = 2,
                 notes = "Home-cooked biryani. We have two kids and a cat.", familyFriendly = true,
+                foods = setOf(FoodTag.NUT_FREE, FoodTag.VEGETARIAN), languages = setOf(Language.URDU, Language.ENGLISH), home = setOf(HomeTag.PETS, HomeTag.SMALL_KIDS),
             ),
             Seat(
-                "s2", "u-alnoor", "Al-Noor Community Iftar", HostType.MOSQUE, "m1", d0, iftar,
+                "s2", "u-alnoor", "Al-Noor Community Iftar", HostType.MOSQUE, "m1", d0, ift(d0),
                 "Downtown", "Al-Noor Community Masjid, main hall", totalSeats = 40, seatsLeft = 26,
                 notes = "Everyone welcome. Sisters' section available.", familyFriendly = true,
+                foods = setOf(FoodTag.VEGETARIAN, FoodTag.GLUTEN_FREE), languages = setOf(Language.ENGLISH, Language.ARABIC, Language.SOMALI), home = setOf(HomeTag.STEP_FREE),
             ),
             Seat(
-                "s3", "u-msa", "City University MSA", HostType.MSA, "m2", d1, iftar.plusMinutes(1),
+                "s3", "u-msa", "City University MSA", HostType.MSA, "m2", d1, ift(d1, "Eastgate"),
                 "Eastgate", "Student Union, Room 204", totalSeats = 15, seatsLeft = 15,
                 notes = "Students and new arrivals. Pizza and dates.",
+                foods = setOf(FoodTag.VEGETARIAN), languages = setOf(Language.ENGLISH, Language.BENGALI, Language.FRENCH), home = setOf(HomeTag.STEP_FREE),
             ),
             Seat(
-                "s4", "u-alnoor", "Al-Noor Community Iftar", HostType.MOSQUE, "m1", d1, iftar.plusMinutes(1),
+                "s4", "u-alnoor", "Al-Noor Community Iftar", HostType.MOSQUE, "m1", d1, ift(d1),
                 "Downtown", "Al-Noor Community Masjid, sisters' hall", totalSeats = 20, seatsLeft = 20,
                 notes = "Sisters only iftar and halaqa.", sistersOnly = true,
+                foods = setOf(FoodTag.VEGETARIAN, FoodTag.DAIRY_FREE), languages = setOf(Language.ENGLISH, Language.ARABIC, Language.TURKISH), home = setOf(HomeTag.STEP_FREE),
             ),
             Seat(
-                "s5", "u-rahman", "The Rahman family", HostType.FAMILY, "m1", d2, iftar.plusMinutes(2),
-                "Downtown", "12 Cedar Lane, Unit 3", totalSeats = 4, seatsLeft = 4,
+                "s5", "u-rahman", "The Rahman family", HostType.FAMILY, "m1", d2, ift(d2),
+                "Downtown", rahmanHome, totalSeats = 4, seatsLeft = 4,
                 notes = "Converts and newcomers especially welcome.", familyFriendly = true,
+                foods = setOf(FoodTag.NUT_FREE), languages = setOf(Language.URDU, Language.ENGLISH), home = setOf(HomeTag.PETS, HomeTag.SMALL_KIDS),
             ),
-        )
+            // Tomorrow, full: try the waitlist as Aisha, then add seats as the Rahman family.
+            Seat(
+                "s6", "u-rahman", "The Rahman family", HostType.FAMILY, "m1", d1, ift(d1),
+                "Downtown", rahmanHome, totalSeats = 2, seatsLeft = 0,
+                notes = "Small table tonight: chicken karahi and fresh naan.", familyFriendly = true,
+                foods = setOf(FoodTag.NUT_FREE), languages = setOf(Language.URDU, Language.ENGLISH), home = setOf(HomeTag.PETS, HomeTag.SMALL_KIDS),
+            ),
+        ) + history.map { it.first }
         _requests.value = listOf(
             SeatRequest("r0", "s0", "u-aisha", "Aisha", 1, "Salaam! I'm new to the city.", RequestStatus.ACCEPTED),
             SeatRequest("r1", "s1", "u-omar", "Omar", 1, "Salaam! First Ramadan in the city. Can I bring dates?"),
-        )
+            SeatRequest("r2", "s6", "u-bilal", "Bilal", 2, "Salaam! My brother and I would love to come.", RequestStatus.ACCEPTED),
+        ) + history.map { it.second }
         _reports.value = listOf(
             Report(
                 "rep1", "s2", "u-omar", "Omar",
@@ -512,6 +618,9 @@ class FakeRepository(
         const val MAX_SEATS = 50
         const val MAX_PARTY = 4
         const val MAX_MESSAGE = 300
+        const val MAX_FOOD_NEEDS = 200
+        /** Days a host can post at once with "repeat". */
+        const val MAX_REPEAT_DAYS = 14
         private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
     }
 }

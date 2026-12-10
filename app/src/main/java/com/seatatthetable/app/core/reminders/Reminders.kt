@@ -49,6 +49,7 @@ data class PlannedReminder(
 /**
  * Works out which reminders the signed-in person needs. Pure, so it is easy to test:
  * - accepted guest: 30 minutes before iftar (with the address), and a thank-you nudge 2 hours after
+ * - accepted guest who shared their plans: "home safe?" 3 hours after, to tell the person they told
  * - host with accepted guests: 1 hour before iftar
  */
 fun planReminders(repo: AppRepository): List<PlannedReminder> {
@@ -67,6 +68,16 @@ fun planReminders(repo: AppRepository): List<PlannedReminder> {
                         seat.id,
                     ),
                 )
+                if (r.sharedPlans) {
+                    add(
+                        PlannedReminder(
+                            "home-${seat.id}", seat.startsAt.plusHours(3),
+                            "Home safe?",
+                            "Let the person you told know you are back from iftar with ${seat.hostName}.",
+                            seat.id,
+                        ),
+                    )
+                }
                 if (r.thankYou == null) {
                     add(
                         PlannedReminder(

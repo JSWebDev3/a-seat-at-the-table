@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded: wb_twilight (default). Apache 2.0, Google. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/black"
+            android:pathData="M450-760v-160h60v160h-60Zm266 110-42-42 114-113 42 42-114 113Zm34 290v-60h160v60H750ZM40-360v-60h160v60H40Zm204-290L130-763l42-42 113 114-41 41ZM80-160v-60h800v60H80Zm40-120q0-150 105-255t255-105q150 0 255 105t105 255H120Zm86-60h548q-15-104-92.5-172T480-580q-104 0-181.5 68T206-340Zm274 0Z" />
+    </group>
+</vector>

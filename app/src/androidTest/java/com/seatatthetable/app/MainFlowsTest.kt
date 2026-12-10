@@ -4,6 +4,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -87,6 +89,15 @@ class MainFlowsTest {
         return node
     }
 
+    /** Scroll whichever lazy list holds this text until it shows (lazy items off screen are not composed yet). */
+    private fun scrollListsTo(text: String) {
+        val lists = compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().size
+        for (i in 0 until lists) {
+            runCatching { compose.onAllNodes(hasScrollToNodeAction())[i].performScrollToNode(hasText(text)) }
+            if (count(text) > 0) return
+        }
+    }
+
     private fun field(label: String) = compose.onNode(hasText(label) and hasSetTextAction())
 
     // ---------- tests ----------
@@ -112,7 +123,8 @@ class MainFlowsTest {
         compose.onNodeWithContentDescription("Offer seats").performClick()
         waitForText("Offer iftar seats")
         field("Area (everyone sees this)").performScrollTo().performTextReplacement("Maple Heights")
-        field("Exact address (only accepted guests see this)").performScrollTo().performTextInput("5 Maple Road")
+        // The address starts filled from the host's last iftar, so replace it.
+        field("Exact address (only accepted guests see this)").performScrollTo().performTextReplacement("5 Maple Road")
         compose.onNodeWithText("Post seats").performScrollTo().assertIsEnabled().performClick()
         // Back on the list: the new iftar shows with its area.
         waitForText("Maple Heights")
@@ -170,5 +182,37 @@ class MainFlowsTest {
         compose.onNodeWithText("I am 18 or older").performScrollTo().performClick()
         compose.onNodeWithText("Create profile").performScrollTo().assertIsEnabled()
     }
-}
 
+    @Test
+    fun guestJoinsWaitlistOnFullIftar() {
+        signInAs("Aisha")
+        clickText("Tomorrow")
+        // The Rahman family's small iftar tomorrow is full.
+        scrollListsTo("Full: waitlist open")
+        clickText("Full: waitlist open")
+        waitForText("This iftar is full")
+        field("Allergies or food needs (optional)").performScrollTo().performTextInput("No peanuts")
+        compose.onNodeWithText("Join the waitlist").performScrollTo().performClick()
+        waitForText("On the waitlist")
+        waitForText("You're next on the waitlist", substring = true)
+        assertTrue(app.requests.value.any { it.seatId == "s6" && it.guestId == "u-aisha" && it.status == RequestStatus.WAITLISTED && it.foodNeeds == "No peanuts" })
+    }
+
+    @Test
+    fun moreFiltersShowOnlyMatchingTables() {
+        signInAs("Aisha")
+        scrollListsTo("More filters")
+        compose.onNodeWithText("More filters").performClick()
+        clickText("Somali")
+        clickText("Show 1 iftar")
+        waitForText("More filters (1)")
+        waitForText("1 open iftar near you")
+    }
+
+    @Test
+    fun iftarCountdownShowsOnTheList() {
+        signInAs("Aisha")
+        waitForText("in Downtown", substring = true)
+        waitForText("Sunset time. Check with your mosque.")
+    }
+}

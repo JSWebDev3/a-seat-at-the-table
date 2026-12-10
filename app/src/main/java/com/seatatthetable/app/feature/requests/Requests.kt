@@ -105,6 +105,30 @@ data class RequestsUiState(
         }
 }
 
+/**
+ * Things to act on first ("Say thank you", waiting requests), then upcoming iftars soonest first,
+ * then everything past or closed, newest first.
+ */
+private fun rowOrder(today: LocalDate): Comparator<RequestRow> {
+    fun group(r: RequestRow): Int {
+        val upcoming = r.seat != null && !r.seat.date.isBefore(today)
+        return when {
+            r.canThank || (r.request.status == RequestStatus.PENDING && upcoming) -> 0
+            r.request.isActive && upcoming -> 1
+            else -> 2
+        }
+    }
+    return Comparator { a, b ->
+        val ga = group(a)
+        val gb = group(b)
+        if (ga != gb) return@Comparator ga - gb
+        val da = a.seat?.startsAt
+        val db = b.seat?.startsAt
+        val byDate = compareValues(da, db)
+        if (ga == 2) -byDate else byDate
+    }
+}
+
 @HiltViewModel
 class RequestsViewModel @Inject constructor(
     private val repo: AppRepository,
@@ -128,13 +152,12 @@ class RequestsViewModel @Inject constructor(
                 loading = false,
                 user = user,
                 rows = mine
-                    .map { RequestRow(it, byId[it.seatId], canThank(it, byId[it.seatId], now)) }
-                    // "Say thank you" first, then by status, then by date.
-                    .sortedWith(
-                        compareByDescending<RequestRow> { it.canThank }
-                            .thenBy { it.request.status.ordinal }
-                            .thenBy { it.seat?.date },
-                    ),
+                    .map {
+                        // Only guests say thank you; hosts receive it.
+                        val thank = user.role != Role.HOST && canThank(it, byId[it.seatId], now)
+                        RequestRow(it, byId[it.seatId], thank)
+                    }
+                    .sortedWith(rowOrder(now.toLocalDate())),
                 busyId = busy,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RequestsUiState())
@@ -402,6 +425,7 @@ fun HostRequestCard(
             if (request.message.isNotBlank()) {
                 Text("\"${request.message}\"", color = c.onSurfaceVariant)
             }
+            if (request.foodNeeds.isNotBlank()) IconLine(R.drawable.ic_restaurant, "Food needs: ${request.foodNeeds}")
             request.thankYou?.let {
                 Surface(color = c.secondaryContainer, contentColor = c.onSecondaryContainer, shape = MaterialTheme.shapes.large) {
                     Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

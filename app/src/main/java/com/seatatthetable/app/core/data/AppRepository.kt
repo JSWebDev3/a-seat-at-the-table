@@ -42,10 +42,16 @@ interface AppRepository {
     suspend fun unblockUser(userId: String): Result<Unit>
 
     suspend fun postSeat(draft: SeatDraft): Result<Seat>
+    /** Posts the same iftar on several days at once ("every Friday"). All or nothing. */
+    suspend fun postSeats(drafts: List<SeatDraft>): Result<List<Seat>>
     suspend fun updateSeat(seatId: String, draft: SeatDraft): Result<Seat>
     /** The host, or the admin of the seat's mosque, can remove a seat. Guests who asked are told. */
     suspend fun removeSeat(seatId: String): Result<Unit>
-    suspend fun requestSeat(seatId: String, partySize: Int, message: String): Result<SeatRequest>
+    suspend fun requestSeat(seatId: String, partySize: Int, message: String, foodNeeds: String = ""): Result<SeatRequest>
+    /** For a full iftar. The guest moves up to a normal request when seats free up. */
+    suspend fun joinWaitlist(seatId: String, partySize: Int, message: String, foodNeeds: String = ""): Result<SeatRequest>
+    /** The guest shared their iftar plans with someone they trust (turns on the "home safe?" reminder). */
+    suspend fun markPlansShared(requestId: String): Result<Unit>
     suspend fun respondToRequest(requestId: String, accept: Boolean): Result<Unit>
     suspend fun cancelRequest(requestId: String): Result<Unit>
     suspend fun thankHost(requestId: String, message: String): Result<Unit>

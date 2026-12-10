@@ -50,7 +50,13 @@ Tablet: list and detail side by side.
 10. **Prayers and rides:** Taraweeh, Jumuah and Eid places near you, with **free carpools** from mosque-approved drivers. The pickup point is shared only after the driver accepts. One ride per driver per day, and drivers confirm a valid licence and insurance.
 11. **Report and block on rides:** riders can report the driver, and drivers can report a rider. Reports go to the mosque teams, who can remove the ride. **Block** works both ways: you stop seeing each other's iftars and rides, and open requests between you are closed. Unblock any time in Profile.
 12. **Adults only:** accounts are for people 18 or older. Children come along with a parent or guardian. The Safety screen starts with **"In an emergency, call 911 first"**.
-13. **Accessible:** every button has a label for TalkBack, tap targets are big enough, labels stay whole at 200% font size, and every colour pair passes WCAG AA contrast in light and dark mode (checked with `tools/a11y_scan.py` and `tools/contrast_check.py`).
+13. **Iftar countdown:** the iftar list starts with today's iftar time for your area and a countdown. It is worked out on the phone from the sunset, with a note to check with your mosque.
+14. **Table details:** languages spoken, food options (all halal) and the home (step-free, pets, small kids). Guests filter by them with **More filters** and can add allergies or food needs to a request.
+15. **Share my plans:** once accepted, a guest can send the iftar details to someone they trust, and gets a "Home safe?" reminder after.
+16. **Waitlist:** full iftars take a waitlist. When seats open, the first group that fits moves up and both sides are told.
+17. **Trusted host:** hosts with 3 or more thank-you notes get a badge, and guests see how many people they have welcomed.
+18. **Repeat iftars:** hosts can post on several days at once ("Next 7 days", "Every Friday"), with the time following the sunset each day.
+19. **Accessible:** every button has a label for TalkBack, tap targets are big enough, labels stay whole at 200% font size, and every colour pair passes WCAG AA contrast in light and dark mode (checked with `tools/a11y_scan.py` and `tools/contrast_check.py`).
 
 ## Try it (demo accounts)
 
@@ -58,8 +64,8 @@ The sign-in screen has four one-tap demo accounts:
 
 | Account | What to try |
 |---|---|
-| Aisha (guest) | Browse seats, filter, send a request, see the address once accepted. My requests: say thank you for yesterday's iftar. Prayers: report or block a driver from the three-dot menu on a ride |
-| The Rahman family (approved host) | See requests, accept or decline, offer new seats. Prayers: accept Omar's ride request, offer a ride |
+| Aisha (guest) | See the iftar countdown. Browse seats, use More filters (try Somali), send a request with food needs. Tomorrow: join the waitlist for the full Rahman iftar. My requests: say thank you for yesterday's iftar (the Rahman family then shows "Trusted host"), and "Share my plans" on an accepted iftar. Prayers: report or block a driver from the three-dot menu on a ride |
+| The Rahman family (approved host) | See requests, accept or decline, offer new seats on several days ("Every Friday"). Add seats to tomorrow's full iftar to move a waitlisted guest up. Prayers: accept Omar's ride request, offer a ride |
 | The Ali family (host waiting for approval) | See the "waiting for approval" banner |
 | Imam Yusuf (mosque admin) | Profile > Host approvals: approve the Ali family. Profile > Reports: handle iftar and ride reports |
 
@@ -84,7 +90,7 @@ Latest stable versions as of 7 Dec 2026, all in [gradle/libs.versions.toml](grad
 | Other | Splash screen API, edge to edge, dynamic colour ready (off by default to keep the brand colours) |
 | Build | AGP 9.5, Gradle 9.9, version catalog, single build (no flavors, no environment picker) |
 | Saving | DataStore with kotlinx.serialization JSON (demo data survives a restart) |
-| Tests | JUnit, kotlinx-coroutines-test, Turbine (54 unit tests). Compose UI tests with Hilt on the emulator (6 tests). Accessibility scan and WCAG contrast check scripts in `tools/` |
+| Tests | JUnit, kotlinx-coroutines-test, Turbine (67 unit tests). Compose UI tests with Hilt on the emulator (9 tests). Accessibility scan and WCAG contrast check scripts in `tools/` |
 | Release | R8 code and resource shrinking (2.4 MB APK), signing from a local `keystore.properties` |
 
 ### Project layout

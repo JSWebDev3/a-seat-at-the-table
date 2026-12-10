@@ -221,6 +221,7 @@ fun StatusPill(status: RequestStatus, forRide: Boolean = false) {
         RequestStatus.DECLINED -> Pill("Declined")
         RequestStatus.CANCELLED -> Pill("Cancelled")
         RequestStatus.HOST_CANCELLED -> Pill(if (forRide) "Ride cancelled" else "Iftar cancelled", c.errorContainer, c.onErrorContainer)
+        RequestStatus.WAITLISTED -> Pill("On the waitlist", c.primaryContainer, c.onPrimaryContainer)
     }
 }
 

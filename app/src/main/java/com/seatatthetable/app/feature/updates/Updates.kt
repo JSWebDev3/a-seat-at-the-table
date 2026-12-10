@@ -183,6 +183,7 @@ private fun NoticeKind.look(): Look {
         NoticeKind.THANK_YOU -> Look(R.drawable.ic_volunteer_activism, c.secondaryContainer, c.onSecondaryContainer)
         NoticeKind.REPORT -> Look(R.drawable.ic_flag, c.errorContainer, c.onErrorContainer)
         NoticeKind.APPROVAL -> Look(R.drawable.ic_verified, c.primaryContainer, c.onPrimaryContainer)
+        NoticeKind.SEAT_OPENED -> Look(R.drawable.ic_event_seat, c.secondaryContainer, c.onSecondaryContainer)
         NoticeKind.RIDE_REQUEST -> Look(R.drawable.ic_directions_car, c.tertiaryContainer, c.onTertiaryContainer)
         NoticeKind.RIDE_ACCEPTED -> Look(R.drawable.ic_directions_car, c.secondaryContainer, c.onSecondaryContainer)
         NoticeKind.RIDE_DECLINED, NoticeKind.RIDE_CANCELLED -> Look(R.drawable.ic_directions_car, c.surfaceContainerHighest, c.onSurface)
