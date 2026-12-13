@@ -13,7 +13,7 @@
 | Android app | Done. All features built, checked on the emulator. |
 | Tests | 67 unit tests and 9 UI tests, all passing (13 Dec). |
 | Release APK | Built 13 Dec with the Maps key, signed with the debug key (fine for Appetize, not for the Play Store). |
-| Appetize (live app link) | Uploaded and public: https://appetize.io/app/b_plhpwiizzbrq7zojbsa3jcfx54 . Everything works **except the Map tab, which crashes** (see section 3). |
+| Appetize (live app link) | New account (13 Dec): https://appetize.io/app/b_z5sffs3hrgdeem7bdkfu5wzyfa . Use this link in the portal. The old link (b_plhpwiizzbrq7zojbsa3jcfx54, first account) is not used any more. Map crash: **cause found and fixed in code, new APK needs uploading** (see section 3). |
 | Submission text | Done: [SUBMISSION.md](SUBMISSION.md), every field within the portal's limits. |
 | Demo video | Script done: [DEMO-VIDEO-SCRIPT.md](DEMO-VIDEO-SCRIPT.md). **Not recorded yet.** |
 | Code on GitHub | **Not done.** All commits are local only. Commit email must be changed first (see section 4). |
@@ -25,7 +25,7 @@
 
 | # | Task | Who | Notes |
 |---|---|---|---|
-| 1 | Decide what to do about the Map crash on Appetize | You | Options in section 3. The quick safe option takes about 15 minutes. |
+| 1 | Upload the new release APK to the new Appetize app, then check the Map tab | You, then Claude checks | Fix is in the APK built 13 Dec 1:30 pm. Then set the app's **Debug log** permission back to signed-in only. |
 | 2 | Record the demo video, upload to YouTube as **Unlisted** | You | Follow [DEMO-VIDEO-SCRIPT.md](DEMO-VIDEO-SCRIPT.md). It skips the Map. Record before 4:30 pm so the countdown shows "Iftar today". Reset demo data before each take. |
 | 3 | Change the commit email to your personal email | Claude, with your OK | Tell Claude which email. |
 | 4 | Create an empty **public** GitHub repo and push | You create it, Claude pushes when you say "push" | Then paste the repo link in the portal. |
@@ -34,34 +34,29 @@
 
 ---
 
-## 3. Open issue: the Map tab crashes on Appetize
+## 3. The Map crash on Appetize (cause found, fix built)
 
-**What happens.** On Appetize, sign in as Aisha, tap **Map**: the app closes and the phone shows its home screen. The rest of the app works (sign-in, list, countdown, requests, and so on).
+**What happened.** On Appetize, sign in as Aisha, tap **Map**: the app closed. The rest of the app worked.
 
-**What we checked (13 Dec).**
-- Crashes on Appetize's Pixel 7 with **Android 13** and with **Android 15**. So it is not one Android version.
-- Appetize's phones **do** have Google Play services (the Google Maps and Chrome apps are on the home screen).
-- We added a safety check (commit 9ca47b5): if Google Play services is missing or too old, the Map tab shows the area list instead. Tested on our emulator with Play services turned off: no crash, list shown. On Appetize the check passes (Play services is there), and the crash still happens after it.
-- On our own emulator the map does **not** crash. It stays blank only because the office network's Zscaler filter blocks the map download (see section 6). So we have no place where the real map loads.
-- We could not read the crash log. Appetize only shows device logs to the app's owner when signed in.
+**Cause (from Appetize's debug log, 13 Dec).**
+- `FATAL EXCEPTION ... java.lang.NoClassDefFoundError: Failed resolution of: Lorg/apache/http/ProtocolVersion`, thrown inside Google Play services' maps module **22.50.14** (December 2022).
+- Appetize's phones (Android 13 and 15) carry that old copy of Google Play services. The old map code still uses Android's old Apache HTTP library, which apps that target new Android versions do not load unless they ask for it.
+- Our own emulator has a new Play services, so it never crashed there.
 
-**Most likely cause (not proven).** Appetize's virtual phones draw graphics in software. Google's map renderer can crash on that. If so, no code change on our side can make the real map work there.
+**Fix.** One line in `app/src/main/AndroidManifest.xml`, Google's documented fix:
+`<uses-library android:name="org.apache.http.legacy" android:required="false" />`
+Built into the release APK on 13 Dec at 1:30 pm. 67 unit tests pass.
 
-**Options.**
+**Also kept:** the earlier safety check (commit 9ca47b5). If a phone has no Google Play services, or one that is too old, the Map tab shows the same iftars as an area list instead of the map.
 
-| Option | What it means | Effort |
-|---|---|---|
-| A. Safe Appetize build (recommended for tonight) | Build the Appetize APK **without** the Maps key. The Map tab then shows the same iftars as an area list and never loads Google Maps, so no crash. Upload it to the same Appetize app (the link stays the same). | About 15 minutes |
-| B. Read the crash log first | You sign in to appetize.io in Chrome, open the app, Developer Tools, Debug Logs, Enable, then reproduce. Send the log lines to Claude. May show a fixable cause. | 20 to 40 minutes, may end in option A anyway |
-| C. Leave it | Judges who tap Map see the app close. | None, but looks bad |
+**Still to do.**
+1. Upload `app\build\outputs\apk\release\app-release.apk` to the **new** Appetize app (same link).
+2. Check on Appetize: Aisha, Map. A Toronto map with area circles should show.
+3. Set the app's **Debug log** permission in Appetize back to signed-in only (it was opened so Claude could read the log).
 
-**How to do option A.**
-1. Open `local.properties` and put `#` in front of the `MAPS_API_KEY=` line (this turns it off; do not delete the key).
-2. Optional but better: change the note judges will see. In `app/src/main/java/com/seatatthetable/app/feature/seats/AreaMap.kt`, the no-key text says "The map is almost ready. It turns on once the Google Maps key is added." Change it to something neutral, for example "Open iftars by area" and "Here are the open iftars, grouped by area. The exact address is shared once the host accepts."
-3. Build: `.\gradlew assembleRelease`. File: `app\build\outputs\apk\release\app-release.apk`.
-4. Upload it to the same app in the Appetize dashboard. Check: Aisha, Map shows the list.
-5. Remove the `#` again afterwards so local builds have the key.
-6. In [SUBMISSION.md](SUBMISSION.md), nothing has to change: the text says the map shows areas only, never an exact address.
+**If the map still fails on Appetize**, fall back to the safe build: put `#` in front of `MAPS_API_KEY=` in `local.properties`, run `.\gradlew assembleRelease`, upload, then remove the `#`. The Map tab then shows the area list. (Optional: in `AreaMap.kt`, soften the no-key note "The map is almost ready. It turns on once the Google Maps key is added.")
+
+**How we got the log (for next time).** Appetize hides device logs unless you are signed in as the owner, or the app's **App Permissions, Debug log** setting allows anyone with the link. Open the app link with `?debug=true`, reproduce, then Developer Tools, Debug Logs. An Appetize API token (kept as `tkn` in `local.properties`, never in git) can list apps, but on this plan it cannot download logs.
 
 ---
 

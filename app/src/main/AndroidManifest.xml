@@ -11,6 +11,10 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.SeatAtTheTable.Starting">
+        <!-- Older Google Play services (for example on Appetize's online phones, maps module from 2022)
+             still use the old Apache HTTP library. Without this line the map crashes there with
+             NoClassDefFoundError: org/apache/http/ProtocolVersion. Google's documented fix. -->
+        <uses-library android:name="org.apache.http.legacy" android:required="false" />
         <!-- Google Maps key from local.properties (MAPS_API_KEY). Empty means the map shows as a list. -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"

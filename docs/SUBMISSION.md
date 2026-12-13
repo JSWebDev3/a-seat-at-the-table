@@ -33,7 +33,7 @@ No one should break their fast alone. Find a seat at an iftar near you, hosted b
 **YOU:** upload the release APK to Appetize and paste the public app link here. It must open in a private browser window with no sign-in. Steps are in section 9 below.
 
 ```text
-https://appetize.io/app/<your-app-id>
+https://appetize.io/app/b_z5sffs3hrgdeem7bdkfu5wzyfa
 ```
 
 ## 4. Code link
