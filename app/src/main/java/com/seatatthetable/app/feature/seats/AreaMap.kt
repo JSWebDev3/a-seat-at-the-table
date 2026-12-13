@@ -37,11 +37,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -86,10 +89,18 @@ fun AreaMapView(items: List<SeatItem>, onOpenSeat: (String) -> Unit, modifier: M
         )
         return
     }
-    if (BuildConfig.MAPS_ENABLED) {
+    val context = LocalContext.current
+    // Google Maps runs inside Google Play services. Some phones and online emulators don't have it
+    // (or have an old copy); then the map would crash, so show the same areas as a list instead.
+    val playServicesReady = remember {
+        runCatching {
+            GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+        }.getOrDefault(false)
+    }
+    if (BuildConfig.MAPS_ENABLED && playServicesReady) {
         GoogleAreaMap(summaries, byId, onOpenSeat, modifier)
     } else {
-        AreasWithoutMap(summaries, byId, onOpenSeat, modifier)
+        AreasWithoutMap(summaries, byId, onOpenSeat, modifier, missingKey = !BuildConfig.MAPS_ENABLED)
     }
 }
 
@@ -268,6 +279,8 @@ private fun AreasWithoutMap(
     byId: Map<String, SeatItem>,
     onOpenSeat: (String) -> Unit,
     modifier: Modifier,
+    /** True when there is no Maps key; false when the phone has no (or an old) Google Play services. */
+    missingKey: Boolean,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
@@ -288,9 +301,17 @@ private fun AreasWithoutMap(
                         modifier = Modifier.size(40.dp),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("The map is almost ready", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "It turns on once the Google Maps key is added. For now, here are the open iftars by area.",
+                            if (missingKey) "The map is almost ready" else "Open iftars by area",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            if (missingKey) {
+                                "It turns on once the Google Maps key is added. For now, here are the open iftars by area."
+                            } else {
+                                "The map needs Google Play services, which this phone doesn't have. Here are the same iftars as a list."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -261,7 +261,9 @@ The user first chose this for day 2, then asked to shelve it and do the other it
 - [x] Submission text for every portal field, with character counts checked: [SUBMISSION.md](SUBMISSION.md) (10 Dec). Includes the before-you-submit checklist.
 - [x] Demo video script, 8 scenes, under 4 minutes: [DEMO-VIDEO-SCRIPT.md](DEMO-VIDEO-SCRIPT.md) (10 Dec).
 - [ ] **User:** record the video, upload to YouTube as Unlisted.
-- [ ] **User:** Appetize account, upload the release APK, paste the public link.
+- [x] **User:** Appetize account and first upload (13 Dec). The app runs there, but the Map tab crashed on Appetize's Pixel 7 / Android 13 (probably an old copy of Google Play services; Appetize hides device logs unless you are signed in as the owner).
+- [x] Fix (13 Dec): the Map tab checks Google Play services first. If it is missing or too old, it shows the same iftars as an area list with a short note, instead of crashing. Tested on the emulator with Play services turned off.
+- [ ] **User:** upload the new release APK to the same Appetize app (keeps the same link), then check the Map tab there.
 - [x] Release build set up: R8 shrinking, signing read from `keystore.properties` or env vars (9 Dec).
 - [ ] Signed release APK: **needs the user's key** (where it lives is the user's call; never committed). Then add the release SHA-1 to the Maps key.
 - [ ] Final README and screenshots.
