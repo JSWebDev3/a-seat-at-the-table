@@ -13,7 +13,7 @@
 | Android app | Done. All features built, checked on the emulator. |
 | Tests | 67 unit tests and 9 UI tests, all passing (13 Dec). |
 | Release APK | Built 13 Dec with the Maps key, signed with the debug key (fine for Appetize, not for the Play Store). |
-| Appetize (live app link) | New account (13 Dec): https://appetize.io/app/b_z5sffs3hrgdeem7bdkfu5wzyfa . Use this link in the portal. The old link (b_plhpwiizzbrq7zojbsa3jcfx54, first account) is not used any more. Map crash: **cause found and fixed in code, new APK needs uploading** (see section 3). |
+| Appetize (live app link) | **https://appetize.io/app/b_dah6i5jvujdsxcnj2no7oeigoa** (new account, uploaded 13 Dec 1:31 pm). Use this link in the portal. **Everything works, including the real Google map** (checked 13 Dec). Older links are not used: b_z5sffs3hrgdeem7bdkfu5wzyfa (same account, old build, Map crashes) and b_plhpwiizzbrq7zojbsa3jcfx54 (first account). |
 | Submission text | Done: [SUBMISSION.md](SUBMISSION.md), every field within the portal's limits. |
 | Demo video | Script done: [DEMO-VIDEO-SCRIPT.md](DEMO-VIDEO-SCRIPT.md). **Not recorded yet.** |
 | Code on GitHub | **Not done.** All commits are local only. Commit email must be changed first (see section 4). |
@@ -25,7 +25,7 @@
 
 | # | Task | Who | Notes |
 |---|---|---|---|
-| 1 | Upload the new release APK to the new Appetize app, then check the Map tab | You, then Claude checks | Fix is in the APK built 13 Dec 1:30 pm. Then set the app's **Debug log** permission back to signed-in only. |
+| 1 | Tidy Appetize | You | Set the **Debug log** permission on app b_z5sffs3hrgdeem7bdkfu5wzyfa back to signed-in only, or delete that app (it has the old build that crashes on Map). Keep b_dah6i5jvujdsxcnj2no7oeigoa. |
 | 2 | Record the demo video, upload to YouTube as **Unlisted** | You | Follow [DEMO-VIDEO-SCRIPT.md](DEMO-VIDEO-SCRIPT.md). It skips the Map. Record before 4:30 pm so the countdown shows "Iftar today". Reset demo data before each take. |
 | 3 | Change the commit email to your personal email | Claude, with your OK | Tell Claude which email. |
 | 4 | Create an empty **public** GitHub repo and push | You create it, Claude pushes when you say "push" | Then paste the repo link in the portal. |
@@ -34,7 +34,7 @@
 
 ---
 
-## 3. The Map crash on Appetize (cause found, fix built)
+## 3. The Map crash on Appetize (fixed and checked)
 
 **What happened.** On Appetize, sign in as Aisha, tap **Map**: the app closed. The rest of the app worked.
 
@@ -49,10 +49,9 @@ Built into the release APK on 13 Dec at 1:30 pm. 67 unit tests pass.
 
 **Also kept:** the earlier safety check (commit 9ca47b5). If a phone has no Google Play services, or one that is too old, the Map tab shows the same iftars as an area list instead of the map.
 
-**Still to do.**
-1. Upload `app\build\outputs\apk\release\app-release.apk` to the **new** Appetize app (same link).
-2. Check on Appetize: Aisha, Map. A Toronto map with area circles should show.
-3. Set the app's **Debug log** permission in Appetize back to signed-in only (it was opened so Claude could read the log).
+**Checked on Appetize (13 Dec).** New build at https://appetize.io/app/b_dah6i5jvujdsxcnj2no7oeigoa , Pixel 7, Android 13: Aisha, Map shows the real Toronto street map. No crash.
+
+**Note for future uploads.** In the Appetize dashboard, upload a new build **onto the existing app** so the link stays the same. Uploading as a new app makes a new link, and the portal must then be updated.
 
 **If the map still fails on Appetize**, fall back to the safe build: put `#` in front of `MAPS_API_KEY=` in `local.properties`, run `.\gradlew assembleRelease`, upload, then remove the `#`. The Map tab then shows the area list. (Optional: in `AreaMap.kt`, soften the no-key note "The map is almost ready. It turns on once the Google Maps key is added.")
 
