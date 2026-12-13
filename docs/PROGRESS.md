@@ -1,12 +1,13 @@
 # A Seat at the Table: Progress and Next Tasks
 
-**Last updated:** 10 December 2026 (latest work: iftar countdown, table details, share my plans, waitlist, trusted host, repeat iftars)
+**Last updated:** 13 December 2026 (submission day). **For the current state and what is left, read [HANDOFF.md](HANDOFF.md) first.**
 **Competition:** Ramadan non-profit competition, Social Good track. Application accepted. Day 1 = 7 Dec 2026. **Submission deadline: Sun 13 Dec 2026, 11:59 pm ET.**
 **Idea:** help people who are alone in Ramadan find an open iftar seat with an approved family, mosque or student group. Research: [../../ramadan-problem-research.md](../../ramadan-problem-research.md) (idea #1).
 
 ---
 
 ## Start here (next session)
+0. **Read [HANDOFF.md](HANDOFF.md).** It has today's status, the open Appetize map crash, and the steps left before the deadline. The list below is older build notes.
 1. Open the **Medium_Phone_API_36.1** emulator from Android Studio's Device Manager. It opens straight on our app. Do not cold boot it or wipe it (see "Emulator" in section 2).
 2. Build and install: `.\gradlew testDebugUnitTest assembleDebug`, then `adb install -r app\build\outputs\apk\debug\app-debug.apk`. UI tests (emulator running): `.\gradlew connectedDebugAndroidTest`.
 3. Waiting on the user:

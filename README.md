@@ -137,7 +137,7 @@ $env:TEMP="C:\gtmp"; $env:TMP="C:\gtmp"; $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixd
 
 ## Next steps (days 3 to 5)
 
-Full status, build gotchas and the day by day task list are in [docs/PROGRESS.md](docs/PROGRESS.md).
+Current status and what is left: [docs/HANDOFF.md](docs/HANDOFF.md). Full history, build gotchas and the day by day task list: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 - Add the Google Maps key so the map view shows the real map (built and waiting for the key)
 - The legal and insurance steps in [docs/liability-research.md](docs/liability-research.md) (report, block and the 18+ rule are built)
