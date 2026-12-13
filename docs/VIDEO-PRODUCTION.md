@@ -34,6 +34,16 @@ python video/tools/tts_edge.py en-US-AndrewMultilingualNeural "Text here." out.m
 video/tools/kokoro/.venv/Scripts/python.exe video/tools/kokoro/tts_kokoro.py af_heart "Text here." out.wav 0.95
 ```
 
+All 8 scenes in one go (it retries when the Edge service drops a request, which happens now and then):
+
+```
+cd video
+python tools/make_voice.py edge en-US-AndrewMultilingualNeural -6%
+python tools/make_voice.py kokoro af_heart 0.95
+```
+
+The full Andrew voice-over is 2 min 33 s (scene 1: 21 s, 2: 41 s, 3: 10 s, 4: 27 s, 5: 26 s, 6: 13 s, 7: 6 s, 8: 9 s). That leaves about 70 seconds for pauses and screen action inside the 3 min 45 s target.
+
 Each command also writes an `.srt` file with the time of each sentence. We use it for the on-screen captions, so captions always match the voice.
 
 ## Animation (Remotion)
