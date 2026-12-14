@@ -47,7 +47,7 @@
 `<uses-library android:name="org.apache.http.legacy" android:required="false" />`
 Built into the release APK on 13 Dec at 1:30 pm. 67 unit tests pass.
 
-**Also kept:** the earlier safety check (commit 9ca47b5). If a phone has no Google Play services, or one that is too old, the Map tab shows the same iftars as an area list instead of the map.
+**Also kept:** the earlier safety check (commit fb4c6ce). If a phone has no Google Play services, or one that is too old, the Map tab shows the same iftars as an area list instead of the map.
 
 **Checked on Appetize (13 Dec).** New build at https://appetize.io/app/b_dah6i5jvujdsxcnj2no7oeigoa , Pixel 7, Android 13: Aisha, Map shows the real Toronto street map. No crash.
 
@@ -129,7 +129,7 @@ Full list in [PROGRESS.md](PROGRESS.md) and [../README.md](../README.md).
 - **Iftar countdown:** sunset worked out on the phone (NOAA formula), no internet needed.
 - **Accessibility:** TalkBack labels, 48 dp tap targets, works at 200% font, WCAG AA contrast in light and dark.
 
-**Commits (all local, newest first):** 9ca47b5 map fallback, d1cedb5 submission text and video script, d88f1d8 six community features, 32da79d UI tests, 09f0c23 saved data and release build, ea991e7 accessibility, df0d4fe ride safety, 49abc59 docs, ac6f44a Prayers tab, 83cf602 map view, 8728d19 docs, cb9baa8 day 2 features, f5f9303 docs, c0f32f4 first version.
+**Commits (all local, newest first):** fb4c6ce map fallback, 401ba6a submission text and video script, 32f977c six community features, abf581f UI tests, 26659dc saved data and release build, 9eb773f accessibility, 5670ec7 ride safety, 70be41c docs, e9b07fb Prayers tab, ef2eae7 map view, 6a33aaf docs, ee1ac2e day 2 features, 650ea39 docs, dd08d8a first version.
 
 ---
 
