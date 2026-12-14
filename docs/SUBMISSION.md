@@ -60,7 +60,25 @@ All data is demo data saved on the device. To start again: Profile, then "Reset 
 
 ## 6. Demo video
 
-**YOU:** record with the script in [DEMO-VIDEO-SCRIPT.md](DEMO-VIDEO-SCRIPT.md), upload to YouTube as **Unlisted** (not Private, or judges cannot open it), and paste the link. 4 minutes or less.
+The video is ready: `video/out/A-Seat-at-the-Table-demo-Ava.mp4` (2 min 52 s, Ava voice). There is also a no-voice copy (`video/out/A-Seat-at-the-Table-demo-no-voice.mp4`) with a timed script in [DEMO-VIDEO-VOICEOVER.md](DEMO-VIDEO-VOICEOVER.md), if you want to use your own voice.
+
+**YOU:** upload it to YouTube as **Unlisted** (not Private, or judges cannot open it), add the captions file `video/out/A-Seat-at-the-Table-demo-Ava.srt` under Subtitles, and paste the link here.
+
+YouTube title:
+
+```text
+A Seat at the Table: no one breaks their fast alone (Ramadan Buildathon demo)
+```
+
+YouTube description:
+
+```text
+A Seat at the Table helps people who would otherwise eat iftar alone find an open seat at a local iftar, hosted by families and groups their mosque has approved.
+
+Built in one week for the Ramadan Global Buildathon (Social Good track). Native Android app.
+
+Try it in your browser: https://appetize.io/app/b_dah6i5jvujdsxcnj2no7oeigoa
+```
 
 ## 7. The Ramadan need [2000 characters]
 
@@ -130,6 +148,8 @@ Tests: 67 unit tests (JUnit, kotlinx-coroutines-test, Turbine) and 9 Compose UI 
 Data: all people, homes and iftars in the app are made-up demo data. The demo city is Toronto, with rough area centres only. Sunset times use the public NOAA solar calculation formulas. Icons are Material Symbols (Apache 2.0).
 
 AI: built with Claude Code (Anthropic) as a coding assistant. Product decisions, research and testing were reviewed by me.
+
+Demo video: made with Remotion (code-based video), FFmpeg, and a Microsoft Edge neural text-to-speech voice (Ava). The background music is a soft tone generated in code, so no third-party music is used.
 
 Research: news and charity reports on loneliness in Ramadan (SBS, Religion News, NPR, AboutIslam) and existing efforts like OpenIftar and the Ramadan Tent Project.
 ```

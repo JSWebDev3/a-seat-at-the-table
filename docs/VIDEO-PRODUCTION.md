@@ -63,13 +63,17 @@ npx remotion still TestClip ../out/test-clip-frame.png --frame=150
 - The soft background pad is made in code by `scripts/make-pad.mjs`, so it has no license questions.
 - Plan for the final video: one scene per script scene, voice per scene, captions from the `.srt`, soft music under the voice, end card with the GitHub link.
 
-## App footage (still to do)
+## Final video (done 13 Dec)
 
-The screenshots in `docs/screenshots/` are from before the latest features (no countdown, no More filters, no Prayers tab, no waitlist). The final video needs a fresh set:
-
-1. Reset demo data, then take a screenshot or a short recording (`adb shell screenrecord`) for each step of each scene in `DEMO-VIDEO-SCRIPT.md`.
-2. The countdown says "Iftar today" only before sunset (about 4:42 pm in Toronto). After that it says "Iftar tomorrow". Both are fine, but the script assumes "today".
-3. The Map is blank on the emulator (company network). Skip it or use an Appetize screenshot.
+- **Files** (in `video/out/`, not in git):
+  - `A-Seat-at-the-Table-demo-Ava.mp4`: 2 min 52 s, Edge Ava voice, soft pad music.
+  - `A-Seat-at-the-Table-demo-no-voice.mp4`: the same video with no voice, for a home-made voice-over. Timed script: `docs/DEMO-VIDEO-VOICEOVER.md`.
+  - `A-Seat-at-the-Table-demo-Ava.srt`: captions for YouTube.
+- **Code:** `video/remotion/src/demo/` (`timeline.ts` holds every screen and caption time). Compositions `DemoVideo` and `DemoVideoNoVoice`.
+- **Voice:** `python tools/make_voice.py edge en-US-AvaMultilingualNeural -5% vo-ava`, copied to `remotion/public/audio/ava/`. If you change the voice, update `voiceSeconds` in `timeline.ts`.
+- **Render** (in `video/remotion`, with `NODE_USE_SYSTEM_CA=1`): `npx remotion render DemoVideo ../out/A-Seat-at-the-Table-demo-Ava.mp4 --codec=h264 --crf=18`. Same for `DemoVideoNoVoice`. Each takes a few minutes.
+- **App footage:** 43 fresh screenshots in `remotion/public/screens/fresh/`, taken on the emulator with `video/tools/capture.py` (wraps `tools/adb_ui.py`). The emulator clock was set to 1:30 pm (`settings put global auto_time 0`, then `cmd alarm set-time`) so the countdown says "Iftar today", then set back to automatic time. The release APK was installed fresh, so the demo data was new.
+- The Map is not in the video (blank on the emulator because of the company network).
 
 ## Music
 
@@ -83,7 +87,7 @@ You pick and download the track. Music plays at about 15% volume under the voice
 
 ## Captions
 
-Burned into the video from the voice `.srt` files. We can also upload the same `.srt` to YouTube as subtitles.
+The video shows short headline captions (not word for word). Upload `video/out/A-Seat-at-the-Table-demo-Ava.srt` to YouTube as subtitles.
 
 ## Publishing
 
