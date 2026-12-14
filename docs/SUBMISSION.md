@@ -38,7 +38,7 @@ https://appetize.io/app/b_dah6i5jvujdsxcnj2no7oeigoa
 
 ## 4. Code link
 
-**YOU:** push the code to a public GitHub repo first. Before that, the commit email has to be set to your personal email (ask me and I will do it). Then paste:
+**YOU:** create an empty public GitHub repo, then tell me to push (the commits already use your personal email). Then paste:
 
 ```text
 https://github.com/<your-username>/a-seat-at-the-table
@@ -162,6 +162,7 @@ Research: news and charity reports on loneliness in Ramadan (SBS, Religion News,
 - [ ] **Maps key** added to `local.properties`, then build the release APK again. Without it, the Map tab is blank for judges. If there is no key in time, say in the notes that the map needs a key and skip it in the video.
 - [ ] Release APK built: `.\gradlew assembleRelease`, file at `app\build\outputs\apk\release\app-release.apk`. Appetize does not need the Play Store signing key.
 - [ ] Appetize: upload the APK, choose Android, open the public link in a private window, tap "Aisha", check the list loads.
-- [ ] Commit email changed to your personal email, then pushed to a public GitHub repo (only when you say so)
+- [x] Commit email changed to your personal email
+- [ ] Pushed to a public GitHub repo (only when you say so)
 - [ ] Video on YouTube as Unlisted, 4 minutes or less, link opens in a private window
 - [ ] All boxes pasted, draft saved, then Submit

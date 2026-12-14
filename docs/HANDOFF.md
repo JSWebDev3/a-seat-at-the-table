@@ -16,7 +16,7 @@
 | Appetize (live app link) | **https://appetize.io/app/b_dah6i5jvujdsxcnj2no7oeigoa** (new account, uploaded 13 Dec 1:31 pm). Use this link in the portal. **Everything works, including the real Google map** (checked 13 Dec). Older links are not used: b_z5sffs3hrgdeem7bdkfu5wzyfa (same account, old build, Map crashes) and b_plhpwiizzbrq7zojbsa3jcfx54 (first account). |
 | Submission text | Done: [SUBMISSION.md](SUBMISSION.md), every field within the portal's limits. |
 | Demo video | Script done: [DEMO-VIDEO-SCRIPT.md](DEMO-VIDEO-SCRIPT.md). **Not recorded yet.** |
-| Code on GitHub | **Not done.** All commits are local only. Commit email must be changed first (see section 4). |
+| Code on GitHub | **Not done.** All commits are local only. They already use your personal email. |
 | Google Play | **Paused.** New accounts need a real Android phone to verify. Not needed for the buildathon. |
 
 ---
@@ -27,7 +27,7 @@
 |---|---|---|---|
 | 1 | Tidy Appetize | You | Set the **Debug log** permission on app b_z5sffs3hrgdeem7bdkfu5wzyfa back to signed-in only, or delete that app (it has the old build that crashes on Map). Keep b_dah6i5jvujdsxcnj2no7oeigoa. |
 | 2 | Record the demo video, upload to YouTube as **Unlisted** | You | Follow [DEMO-VIDEO-SCRIPT.md](DEMO-VIDEO-SCRIPT.md). It skips the Map. Record before 4:30 pm so the countdown shows "Iftar today". Reset demo data before each take. |
-| 3 | Change the commit email to your personal email | Claude, with your OK | Tell Claude which email. |
+| 3 | Commit email | Done | Every commit now uses your personal email. |
 | 4 | Create an empty **public** GitHub repo and push | You create it, Claude pushes when you say "push" | Then paste the repo link in the portal. |
 | 5 | Paste everything into the portal and submit | You | Text in [SUBMISSION.md](SUBMISSION.md). Checklist at its end. |
 | 6 | Build name in the portal | You | It is now "ASeatAtTheTable". Suggest "A Seat at the Table" with spaces, to match the app, video and text. Keep it if the portal refuses spaces. |
@@ -67,7 +67,7 @@ Built into the release APK on 13 Dec at 1:30 pm. 67 unit tests pass.
 - **Live app link = Appetize**, not Google Play. Play needs a real phone to verify a new account and 12 testers for 14 days before public release. Pick it up after the buildathon with a borrowed phone.
 - **No signing key needed now.** The release APK uses the debug key, which Appetize accepts.
 - **Maps key** is restricted to package `com.seatatthetable.app` and the debug SHA-1 `E9:A5:5B:13:CC:85:87:80:4A:92:7D:D3:21:E5:4E:B5:19:3C:75:50`. If a real signing key is added later, add its SHA-1 to the key too.
-- **Commit email:** must be set to your personal email before any push. Claude only does this with your OK, and only pushes when you say so.
+- **Commit email:** every commit uses your personal email. Claude only pushes when you say so.
 - **Personal accounts only** in this project. No work accounts or work test users.
 
 ---
